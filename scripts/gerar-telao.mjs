@@ -1,7 +1,7 @@
 // Generates the screens for the party's big screen (telão), one per moment of
 // the ceremony script (roteiro), animated in the look of the class's
-// transition (black and white, film grain, the 32 glowing white), and everything that goes on the
-// pen drive handed to the venue — in several formats, since we don't know
+// transition (black and white, film grain, the 32 glowing white), and
+// everything that goes on the pen drive handed to the venue — in several formats, since we don't know
 // what their technician uses:
 //
 //   telao/ABRIR O TELÃO.html     the "program": opens with a double click,
@@ -33,10 +33,17 @@
 //   ffmpeg -i transicao-verde.mp4 -vf "chromakey=0x00FF00:0.22:0.06,despill=type=green,format=yuva420p" \
 //     -c:v libvpx-vp9 -b:v 0 -crf 30 -row-mt 1 -auto-alt-ref 0 -an scripts/telao-transicao.webm
 //
+// The program has an editor (Shift+E): texts, positions, sizes, colors and
+// the screens themselves can be changed right there, and "Salvar" downloads
+// the edited program. The stills, PDF, PowerPoint and videos are captured
+// from the program itself, so they can be made from an edited one too.
+//
 // Run again whenever the list below changes (seconds):
 //   node scripts/gerar-telao.mjs
 // With the videos too (~15 minutes):
 //   node scripts/gerar-telao.mjs --videos
+// From a program edited and saved in the editor (instead of the list below):
+//   node scripts/gerar-telao.mjs --de "caminho/ABRIR O TELÃO.html" [--videos]
 // Needs Playwright (like gerar-previas.mjs), ffmpeg, and the Inter Display
 // font installed (/usr/share/fonts/opentype/inter).
 
@@ -44,7 +51,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { zipSync } from 'fflate';
 import { jsPDF } from 'jspdf';
 import PptxGenJS from 'pptxgenjs';
@@ -55,6 +62,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const saida = join(raiz, 'telao');
 const COM_VIDEOS = process.argv.includes('--videos');
+const DE = process.argv.includes('--de') ? process.argv[process.argv.indexOf('--de') + 1] : null;
 
 /**
  * The screens, in the order of the script. `momento` is the script's item,
@@ -99,6 +107,11 @@ const VOLTAS = 7;
 const base64 = (caminho) => readFileSync(caminho).toString('base64');
 const asset = (nome) => `data:image/png;base64,${base64(join(raiz, 'public', 'assets', nome))}`;
 const LOGO = asset('logo-32.png');
+/** The logo's width / height, read from its PNG header. */
+const LOGO_PROPORCAO = (() => {
+  const png = readFileSync(join(raiz, 'public', 'assets', 'logo-32.png'));
+  return `${png.readUInt32BE(16)} / ${png.readUInt32BE(20)}`;
+})();
 const PASTA_FONTES = '/usr/share/fonts/opentype/inter';
 const FONTES = [
   [400, 'InterDisplay-Regular.otf'],
@@ -176,6 +189,8 @@ ${FONTES}
 .tela .luz { position: absolute; inset: 0; background: #fff; opacity: 0; animation: luz 1s steps(1) infinite; }
 @keyframes luz { 0% { opacity: 0; } 30% { opacity: .018; } 45% { opacity: 0; } 70% { opacity: .01; } 85% { opacity: 0; } }
 .tela .vinheta { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 80% at 50% 48%, transparent 55%, rgba(0,0,0,.55) 100%); }
+/* the effects never catch the mouse: the editor's clicks go to the pieces */
+.tela .grao, .tela .luz, .tela .vinheta, .tela .brilho, .tela .poeira, .tela .feixes { pointer-events: none; }
 
 /* the white light behind the logo, breathing */
 .tela .brilho { position: absolute; left: 50%; top: 300px; width: 1000px; height: 1000px; margin: -500px 0 0 -500px;
@@ -192,33 +207,38 @@ ${FONTES}
 .tela .poeira i.pisca { opacity: 0; animation-name: pisca; animation-timing-function: steps(1); animation-iteration-count: infinite; }
 @keyframes pisca { 0% { opacity: 0; } 6% { opacity: .9; } 9% { opacity: 0; } 51% { opacity: .6; } 53% { opacity: 0; } }
 
-/* content */
+/* content; each piece can be moved and resized in the editor (--dx, --dy, --s) */
+.tela .peca { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--s, 1)); }
 .tela .tudo { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
         justify-content: center; text-align: center; padding: 0 140px; }
 .tela .logo { margin-bottom: 44px; animation: logoEntra 1.2s cubic-bezier(.2,.75,.2,1) .1s both; }
-.tela .logo img { display: block; height: 300px;
+.tela .logo .img32 { height: 300px; aspect-ratio: ${LOGO_PROPORCAO}; background: url(${LOGO}) center/contain no-repeat;
         filter: grayscale(1) brightness(1.25) contrast(1.15) drop-shadow(0 0 10px rgba(255,255,255,.55)) drop-shadow(0 0 46px rgba(255,255,255,.22));
         animation: flutua ${CICLO / 2}s ease-in-out infinite alternate; will-change: transform; }
-.tela.longo .logo img { height: 250px; }
+.tela.longo .logo .img32 { height: 250px; }
 @keyframes logoEntra { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
 @keyframes flutua { from { transform: translate3d(0, 6px, 0); } to { transform: translate3d(0, -10px, 0); } }
 
 .tela h1 { margin: 0; max-width: 1640px; text-wrap: balance; font-size: 136px; font-weight: 800; line-height: 1.04;
         letter-spacing: -.04em; padding-bottom: .08em; }
 .tela.longo h1 { font-size: 104px; }
-.tela h1 .w { display: inline-block; padding-bottom: .06em; color: #fff;
+.tela h1 { color: #fff; }
+.tela h1 .w { display: inline-block; padding-bottom: .06em; color: inherit;
         text-shadow: 0 0 6px rgba(255,255,255,.45), 0 0 34px rgba(255,255,255,.22);
         animation: palavra .85s cubic-bezier(.2,.75,.2,1) calc(.5s + var(--i) * .11s) both; }
 @keyframes palavra { from { opacity: 0; transform: translate3d(0, 46px, 0); } to { opacity: 1; transform: none; } }
 .tela .nomes { margin-top: 30px; font-size: 64px; font-weight: 600; color: #e6e6e6; letter-spacing: -.02em;
         text-shadow: 0 0 22px rgba(255,255,255,.18);
         animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) 1.4s both; }
-.tela .nomes .e { font-weight: 400; color: #9a9a9a; padding: 0 .1em; }
+.tela .nomes .e { font-weight: 400; opacity: .62; padding: 0 .1em; }
+/* a text added in the editor */
+.tela .livre { font-size: 64px; font-weight: 600; color: #e6e6e6; letter-spacing: -.02em; white-space: pre-wrap;
+        text-shadow: 0 0 22px rgba(255,255,255,.18); animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) 1.4s both; }
 
 /* side by side: the logo on the left, the title beside it */
 .tela.lado .tudo { flex-direction: row; gap: 90px; }
 .tela.lado .logo { margin: 0; }
-.tela.lado .logo img { height: 520px; }
+.tela.lado .logo .img32 { height: 520px; }
 .tela.lado h1 { max-width: 900px; text-align: left; font-size: 168px; line-height: .98; }
 .tela.lado .brilho { left: 33%; top: 540px; }
 @keyframes sobeEntra { from { opacity: 0; transform: translate3d(0, 24px, 0); } to { opacity: 1; transform: none; } }
@@ -234,40 +254,331 @@ ${FONTES}
 @keyframes gira { from { transform: rotate(0deg); } to { transform: rotate(90deg); } }
 .tela.pista .brilho > div { animation: batida .5s ease-out infinite; }
 @keyframes batida { 0% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(.94); opacity: .6; } }
-.tela.pista .logo img { animation: pulo .5s ease-out infinite; }
+.tela.pista .logo .img32 { animation: pulo .5s ease-out infinite; }
 /* only the logo on the dance floor, large */
 .tela.pista .tudo { padding-bottom: 60px; }
 .tela.pista .logo { margin: 0; }
-.tela.pista .logo img { height: 620px; }
+.tela.pista .logo .img32 { height: 620px; }
 .tela.pista .feixes, .tela.pista .brilho { top: 510px; }
 @keyframes pulo { 0% { transform: scale(1.05); } 35% { transform: scale(1); } 100% { transform: scale(1); } }
 `;
 
-/** One screen's markup. */
-function tela(t, logo = LOGO) {
+/** One screen's markup. Each piece (logo, title, names) can be moved in the editor. */
+function tela(t) {
   const longo = !t.lado && (t.titulo ?? '').length > 26;
-  return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}${t.lado ? ' lado' : ''}">
+  return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}${t.lado ? ' lado' : ''}" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento)}">
   <div class="grao"></div>
   ${t.pista ? '<div class="feixes"><div></div></div>' : ''}
   <div class="brilho"><div></div></div>
   <div class="poeira">${poeira()}</div>
   <div class="tudo">
-    <div class="logo"><img src="${logo}" alt=""></div>
-    ${t.titulo ? `<h1>${titulo(t)}</h1>` : ''}
-    ${t.nomes ? `<div class="nomes">${nomes(t)}</div>` : ''}
+    <div class="peca"><div class="logo"><div class="img32"></div></div></div>
+    ${t.titulo ? `<div class="peca"><h1 data-texto="titulo">${titulo(t)}</h1></div>` : ''}
+    ${t.nomes ? `<div class="peca"><div class="nomes" data-texto="nomes">${nomes(t)}</div></div>` : ''}
   </div>
   <div class="luz"></div>
   <div class="vinheta"></div>
 </section>`;
 }
 
-/** The capture page: one screen, at its real size. */
-const paginaDeCaptura = (t) =>
-  `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}${ESTILO}</style></head><body>${tela(t)}</body></html>`;
+/**
+ * The editor, inside the program (Shift+E). Everything it builds is made by
+ * script, so the saved file holds no trace of it: just the screens as they
+ * were left.
+ */
+const EDITOR_CSS = `
+  body.editando { cursor: default; user-select: auto; }
+  body.editando #palco .tela, body.editando #palco .tela * { animation: none !important; transition: none !important; }
+  body.editando #palco .peca { cursor: move; outline: 2px dashed transparent; outline-offset: 10px; }
+  body.editando #palco .peca:hover { outline-color: rgba(255,255,255,.35); }
+  body.editando #palco .peca.selecionada { outline-color: #ffd84a; }
+  body.editando #palco [contenteditable] { cursor: text; outline: 2px solid #ffd84a; outline-offset: 6px; }
+  #editor { position: fixed; left: 0; right: 0; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+            padding: 8px 10px; background: #1b1b1d; border-bottom: 1px solid #3a3a3c; font: 14px Arial, sans-serif; color: #eee; }
+  #editor button, #editor input, #editor select { font: inherit; color: #eee; background: #2c2c2e; border: 1px solid #48484a;
+            border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+  #editor button:hover { background: #3a3a3c; }
+  #editor button.forte { background: #ffd84a; color: #000; border-color: #ffd84a; font-weight: bold; }
+  #editor input[type=text] { width: 190px; cursor: text; }
+  #editor input[type=color] { padding: 2px; width: 40px; height: 32px; }
+  #editor .sep { width: 1px; height: 26px; background: #48484a; margin: 0 4px; }
+  #editor .dica { flex-basis: 100%; color: #a1a1a6; font-size: 12px; }
+`;
+
+const EDITOR_JS = `
+let editando = false;
+let selecionada = null;
+const historico = [];
+const editor = { barra: null };
+
+function fotografar() {
+  historico.push({ html: palco.innerHTML, atual: atual });
+  if (historico.length > 60) historico.shift();
+}
+function desfazer() {
+  const antes = historico.pop();
+  if (!antes) return;
+  palco.innerHTML = antes.html;
+  atualizarTelas();
+  selecionar(null);
+  atual = -1;
+  mostrar(Math.min(antes.atual, telas.length - 1));
+}
+
+function selecionar(peca) {
+  if (selecionada) selecionada.classList.remove('selecionada');
+  selecionada = peca;
+  if (peca) peca.classList.add('selecionada');
+  const cor = editor.barra && editor.barra.querySelector('#e-cor');
+  if (cor && peca) cor.value = corDe(peca);
+}
+function corDe(peca) {
+  const alvo = peca.querySelector('[data-texto]');
+  if (!alvo) return '#ffffff';
+  const m = getComputedStyle(alvo).color.match(/\\d+/g);
+  return '#' + m.slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+}
+function valor(peca, nome, padrao) {
+  const v = parseFloat(peca.style.getPropertyValue(nome));
+  return isNaN(v) ? padrao : v;
+}
+function mover(peca, dx, dy) {
+  peca.style.setProperty('--dx', Math.round(valor(peca, '--dx', 0) + dx) + 'px');
+  peca.style.setProperty('--dy', Math.round(valor(peca, '--dy', 0) + dy) + 'px');
+}
+function escalar(peca, fator) {
+  const s = Math.max(0.2, Math.min(5, valor(peca, '--s', 1) * fator));
+  peca.style.setProperty('--s', s.toFixed(3));
+}
+
+/** Rebuilds a text's animated pieces from what was typed. */
+function remontarTexto(el) {
+  const texto = el.innerText.replace(/\\s+/g, ' ').trim();
+  el.removeAttribute('contenteditable');
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  if (el.tagName === 'H1') {
+    el.innerHTML = texto.split(' ').map((p, i) => '<span class="w" style="--i:' + i + '">' + esc(p) + '</span>').join(' ');
+  } else if (el.classList.contains('nomes')) {
+    el.innerHTML = esc(texto).split(' e ').join(' <span class="e">e</span> ');
+  } else {
+    el.textContent = texto;
+  }
+  if (!texto) el.closest('.peca').remove();
+}
+function editarTexto(el) {
+  fotografar();
+  el.textContent = el.innerText.replace(/\\s+/g, ' ').trim();
+  el.setAttribute('contenteditable', 'true');
+  el.focus();
+  const faixa = document.createRange();
+  faixa.selectNodeContents(el);
+  const sel = getSelection();
+  sel.removeAllRanges();
+  sel.addRange(faixa);
+  el.addEventListener('blur', () => remontarTexto(el), { once: true });
+}
+const digitando = () => !!document.querySelector('#palco [contenteditable]') || ['INPUT', 'SELECT'].includes((document.activeElement || {}).tagName);
+
+function novoTexto() {
+  const tudo = telas[atual].querySelector('.tudo');
+  fotografar();
+  const peca = document.createElement('div');
+  peca.className = 'peca';
+  peca.innerHTML = '<div class="livre" data-texto="livre">Novo texto</div>';
+  tudo.appendChild(peca);
+  selecionar(peca);
+  editarTexto(peca.firstChild);
+}
+function duplicarTela() {
+  fotografar();
+  const copia = telas[atual].cloneNode(true);
+  copia.classList.remove('ativa', 'visivel', 'sem-fade');
+  copia.dataset.nome = (copia.dataset.nome || 'Tela') + ' (cópia)';
+  telas[atual].after(copia);
+  atualizarTelas();
+  mostrar(atual + 1);
+}
+function apagarTela() {
+  if (telas.length < 2 || !confirm('Apagar a tela "' + telas[atual].dataset.nome + '"?')) return;
+  fotografar();
+  const n = atual;
+  telas[n].remove();
+  atualizarTelas();
+  atual = -1;
+  mostrar(Math.min(n, telas.length - 1));
+}
+function moverTela(delta) {
+  const destino = atual + delta;
+  if (destino < 0 || destino >= telas.length) return;
+  fotografar();
+  if (delta < 0) telas[destino].before(telas[atual]);
+  else telas[destino].after(telas[atual]);
+  atualizarTelas();
+  atual = destino;
+  barraAtualizar();
+}
+
+function barraAtualizar() {
+  if (!editor.barra) return;
+  editor.barra.querySelector('#e-num').textContent = (atual + 1) + ' de ' + telas.length;
+  editor.barra.querySelector('#e-nome').value = telas[atual].dataset.nome || '';
+  editor.barra.querySelector('#e-layout').value = telas[atual].classList.contains('lado') ? 'lado' : 'centro';
+}
+
+function salvar() {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const copia = document.documentElement.cloneNode(true);
+  copia.querySelector('#editor') && copia.querySelector('#editor').remove();
+  copia.querySelector('body').classList.remove('editando', 'preto');
+  copia.querySelectorAll('#palco .tela').forEach((t) => t.classList.remove('ativa', 'visivel', 'sem-fade'));
+  copia.querySelectorAll('.selecionada').forEach((p) => p.classList.remove('selecionada'));
+  copia.querySelectorAll('[contenteditable]').forEach((p) => p.removeAttribute('contenteditable'));
+  copia.querySelector('#transicao').removeAttribute('src');
+  copia.querySelector('#transicao').removeAttribute('style');
+  copia.querySelector('#palco').removeAttribute('style');
+  copia.querySelector('#ajuda').removeAttribute('style');
+  copia.querySelector('title').textContent = 'Telão · Turma 32';
+  const html = '<!doctype html>\\n' + copia.outerHTML;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  a.download = 'ABRIR O TELÃO.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function montarBarra() {
+  const b = document.createElement('div');
+  b.id = 'editor';
+  b.innerHTML =
+    '<button id="e-ant" title="Tela anterior">◀</button><span id="e-num"></span><button id="e-prox" title="Próxima tela">▶</button>' +
+    '<input id="e-nome" type="text" title="Nome da tela (só aparece na lista do técnico)">' +
+    '<span class="sep"></span>' +
+    '<button id="e-texto">+ Texto</button>' +
+    '<label title="Cor do texto selecionado">Cor <input id="e-cor" type="color" value="#ffffff"></label>' +
+    '<button id="e-menos" title="Diminuir (−)">A−</button><button id="e-mais" title="Aumentar (+)">A+</button>' +
+    '<button id="e-centro" title="Volta a peça selecionada para o lugar e tamanho originais">Posição original</button>' +
+    '<button id="e-apagar" title="Apaga a peça selecionada (Delete)">Apagar peça</button>' +
+    '<select id="e-layout" title="Arrumação da tela"><option value="centro">Logo em cima</option><option value="lado">Logo ao lado</option></select>' +
+    '<span class="sep"></span>' +
+    '<button id="e-dup">Duplicar tela</button><button id="e-del">Apagar tela</button>' +
+    '<button id="e-esq" title="Mover a tela para antes">◀ Mover</button><button id="e-dir" title="Mover a tela para depois">Mover ▶</button>' +
+    '<span class="sep"></span>' +
+    '<button id="e-desfazer" title="Ctrl+Z">Desfazer</button>' +
+    '<button id="e-salvar" class="forte">Salvar</button><button id="e-sair">Sair da edição (Shift+E)</button>' +
+    '<div class="dica">Clique numa peça para selecionar · arraste para mover · rodinha do mouse ou + / − para o tamanho · setas para ajustar (Shift = mais) · ' +
+    'dois cliques num texto para escrever · Salvar baixa o novo "ABRIR O TELÃO.html": troque o do pendrive por ele.</div>';
+  document.body.appendChild(b);
+  const ao = (id, f) => b.querySelector(id).addEventListener('click', (e) => { e.stopPropagation(); f(); });
+  ao('#e-ant', () => mostrar(atual - 1));
+  ao('#e-prox', () => mostrar(atual + 1));
+  ao('#e-texto', novoTexto);
+  ao('#e-menos', () => { if (selecionada) { fotografar(); escalar(selecionada, 1 / 1.08); } });
+  ao('#e-mais', () => { if (selecionada) { fotografar(); escalar(selecionada, 1.08); } });
+  ao('#e-centro', () => { if (selecionada) { fotografar(); ['--dx', '--dy', '--s'].forEach((v) => selecionada.style.removeProperty(v)); } });
+  ao('#e-apagar', () => { if (selecionada) { fotografar(); selecionada.remove(); selecionar(null); } });
+  ao('#e-dup', duplicarTela);
+  ao('#e-del', apagarTela);
+  ao('#e-esq', () => moverTela(-1));
+  ao('#e-dir', () => moverTela(1));
+  ao('#e-desfazer', desfazer);
+  ao('#e-salvar', salvar);
+  ao('#e-sair', alternarEdicao);
+  b.addEventListener('click', (e) => e.stopPropagation());
+  b.addEventListener('mousedown', (e) => e.stopPropagation());
+  b.querySelector('#e-nome').addEventListener('change', (e) => { fotografar(); telas[atual].dataset.nome = e.target.value; });
+  b.querySelector('#e-cor').addEventListener('input', (e) => {
+    const alvo = selecionada && selecionada.querySelector('[data-texto]');
+    if (alvo) alvo.style.color = e.target.value;
+  });
+  b.querySelector('#e-cor').addEventListener('change', () => fotografar());
+  b.querySelector('#e-layout').addEventListener('change', (e) => {
+    fotografar();
+    telas[atual].classList.toggle('lado', e.target.value === 'lado');
+    telas[atual].classList.remove('longo');
+  });
+  editor.barra = b;
+}
+
+function alternarEdicao() {
+  editando = !editando;
+  document.body.classList.toggle('editando', editando);
+  ajuda.style.display = 'none';
+  if (editando) {
+    if (document.fullscreenElement) document.exitFullscreen();
+    if (!editor.barra) montarBarra();
+    editor.barra.style.display = 'flex';
+    barraAtualizar();
+  } else {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    selecionar(null);
+    if (editor.barra) editor.barra.style.display = 'none';
+    // Start the screen over, so its entrance plays as it will on the night.
+    const n = atual;
+    atual = -1;
+    mostrar(n, true);
+  }
+  encaixar();
+}
+
+// Dragging.
+let arrasto = null;
+palco.addEventListener('mousedown', (e) => {
+  if (!editando || e.button !== 0) return;
+  if (e.target.closest('[contenteditable]')) return;
+  const peca = e.target.closest('.peca');
+  selecionar(peca);
+  if (!peca) return;
+  e.preventDefault();
+  fotografar();
+  arrasto = { peca: peca, x: e.clientX, y: e.clientY };
+});
+addEventListener('mousemove', (e) => {
+  if (!arrasto) return;
+  const k = escala();
+  mover(arrasto.peca, (e.clientX - arrasto.x) / k, (e.clientY - arrasto.y) / k);
+  arrasto.x = e.clientX;
+  arrasto.y = e.clientY;
+});
+addEventListener('mouseup', () => { arrasto = null; });
+palco.addEventListener('dblclick', (e) => {
+  if (!editando) return;
+  const texto = e.target.closest('[data-texto]');
+  if (texto) editarTexto(texto);
+});
+addEventListener('wheel', (e) => {
+  if (!editando || !selecionada) return;
+  e.preventDefault();
+  fotografar();
+  escalar(selecionada, e.deltaY < 0 ? 1.05 : 1 / 1.05);
+}, { passive: false });
+
+/** Keys while editing; true when the key was used. */
+function teclaDaEdicao(e) {
+  const k = e.key;
+  if (digitando()) {
+    if (k === 'Escape' || (k === 'Enter' && !e.shiftKey)) { e.preventDefault(); document.activeElement.blur(); }
+    return true;
+  }
+  if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); desfazer(); return true; }
+  if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'S')) { e.preventDefault(); salvar(); return true; }
+  if (k === 'E' && e.shiftKey) { e.preventDefault(); alternarEdicao(); return true; }
+  if (k === 'PageDown') { e.preventDefault(); mostrar(atual + 1); return true; }
+  if (k === 'PageUp') { e.preventDefault(); mostrar(atual - 1); return true; }
+  if (!selecionada) return true;
+  const passo = e.shiftKey ? 20 : 4;
+  const setas = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] };
+  if (setas[k]) { e.preventDefault(); fotografar(); mover(selecionada, setas[k][0], setas[k][1]); }
+  else if (k === '+' || k === '=') { fotografar(); escalar(selecionada, 1.05); }
+  else if (k === '-' || k === '_') { fotografar(); escalar(selecionada, 1 / 1.05); }
+  else if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); fotografar(); selecionada.remove(); selecionar(null); }
+  else if (k === 'Enter') { const t = selecionada.querySelector('[data-texto]'); if (t) { e.preventDefault(); editarTexto(t); } }
+  return true;
+}
+`;
 
 /** The pen drive's program: plain HTML, so any computer with a browser runs it. */
 function programa() {
-  const nomes = JSON.stringify(TELAS.map((t) => t.nome));
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Telão · Turma 32</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -289,35 +600,47 @@ function programa() {
   /* The class's transition: over everything, see-through where it was green. */
   #transicao { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; pointer-events: none; }
   #palco .tela.sem-fade { transition: none; }
+  ${EDITOR_CSS}
 </style></head><body>
 <div id="palco">
-${TELAS.map((t) => tela(t, '')).join('\n')}
+${TELAS.map(tela).join('\n')}
 </div>
 <video id="transicao" muted playsinline preload="auto"></video>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32</h2>
-  São ${TELAS.length} telas, na ordem do roteiro da cerimônia.<br>
+  São <span id="quantas"></span> telas, na ordem do roteiro da cerimônia.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
   <b>Tela preta:</b> tecla B (aperte de novo para voltar)<br>
   <b>Primeira tela:</b> tecla Home<br>
-  <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc
+  <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
+  <b>Editar as telas:</b> Shift + E
   <p class="comecar">Clique em qualquer lugar para começar em tela cheia.</p>
 </div></div>
 <script>
-const NOMES = ${nomes};
-// The logo is the same on every screen: written once, here.
-const LOGO = '${LOGO}';
-document.querySelectorAll('#palco .logo img').forEach((img) => { img.src = LOGO; });
 const palco = document.getElementById('palco');
-const telas = [...palco.querySelectorAll('.tela')];
+let telas = [];
+function atualizarTelas() {
+  telas = [...palco.querySelectorAll('.tela')];
+  document.getElementById('quantas').textContent = telas.length;
+}
+atualizarTelas();
 const ajuda = document.getElementById('ajuda');
 let atual = -1;
 let digitado = '';
 
+/** Height of the editor's bar, when it shows: the screen fits below it. */
+function alturaDaBarra() {
+  const barra = document.getElementById('editor');
+  return document.body.classList.contains('editando') && barra ? barra.offsetHeight : 0;
+}
+function escala() {
+  return Math.min(innerWidth / ${LARGURA}, (innerHeight - alturaDaBarra()) / ${ALTURA});
+}
 function encaixar() {
-  const k = Math.min(innerWidth / ${LARGURA}, innerHeight / ${ALTURA});
-  palco.style.transform = 'scale(' + k + ') translate(-50%, -50%)';
+  const barra = alturaDaBarra();
+  palco.style.top = barra ? barra + (innerHeight - barra) / 2 + 'px' : '';
+  palco.style.transform = 'scale(' + escala() + ') translate(-50%, -50%)';
 }
 addEventListener('resize', encaixar);
 encaixar();
@@ -371,7 +694,7 @@ function mostrar(n, semFade) {
     antes.classList.remove('visivel');
     // Taken off once faded: a screen that isn't showing costs nothing, and
     // showing it again starts its entrance over.
-    if (semFade) antes.classList.remove('ativa');
+    if (semFade || editando) antes.classList.remove('ativa');
     else setTimeout(() => { if (!antes.classList.contains('visivel')) antes.classList.remove('ativa'); }, 520);
   }
   atual = n;
@@ -380,7 +703,8 @@ function mostrar(n, semFade) {
   tela.classList.add('ativa');
   void tela.offsetWidth;
   tela.classList.add('visivel');
-  document.title = (n + 1) + '/' + telas.length + ' · ' + NOMES[n] + ' · Telão Turma 32';
+  document.title = (n + 1) + '/' + telas.length + ' · ' + (tela.dataset.nome || '') + ' · Telão Turma 32';
+  if (editando) { selecionar(null); barraAtualizar(); }
 }
 
 function telaCheia() {
@@ -395,11 +719,15 @@ function comecar() {
   telaCheia();
   return true;
 }
-
-document.addEventListener('click', () => { if (!comecar()) avancar(); });
-document.addEventListener('contextmenu', (e) => { e.preventDefault(); mostrar(atual - 1); });
+${EDITOR_JS}
+document.addEventListener('click', (e) => { if (editando) return; if (!comecar()) avancar(); });
+document.addEventListener('contextmenu', (e) => { if (editando) return; e.preventDefault(); mostrar(atual - 1); });
 document.addEventListener('keydown', (e) => {
   const k = e.key;
+  if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(k)) return; // only with another key
+  if (editando && teclaDaEdicao(e)) return;
+  // Shift+E, so the technician can't open it by accident on the night.
+  if (k === 'E' && e.shiftKey) { e.preventDefault(); alternarEdicao(); return; }
   if (k === 'h' || k === 'H' || k === 'F1') { e.preventDefault(); ajuda.style.display = ajuda.style.display === 'none' ? 'flex' : 'none'; return; }
   if (k === 'Escape') return;
   if (comecar() && (k === ' ' || k === 'Enter')) { e.preventDefault(); return; }
@@ -419,14 +747,17 @@ mostrar(0);
 `;
 }
 
-const numerado = (i, extensao) => `${String(i + 1).padStart(2, '0')} - ${TELAS[i].nome}.${extensao}`;
+/** The screens as the program has them: names and script items, in order. */
+let LISTA = [];
+const limparNome = (nome) => nome.replace(/[\\/:*?"<>|]/g, '').trim() || 'Tela';
+const numerado = (i, extensao) => `${String(i + 1).padStart(2, '0')} - ${limparNome(LISTA[i].nome)}.${extensao}`;
 
 function leiaMe() {
-  const linhas = TELAS.map((t, i) => `  ${String(i + 1).padStart(2, ' ')}. ${t.nome.padEnd(28)} roteiro: ${t.momento}`);
+  const linhas = LISTA.map((t, i) => `  ${String(i + 1).padStart(2, ' ')}. ${t.nome.padEnd(28)}${t.momento ? ` roteiro: ${t.momento}` : ''}`);
   return `TELÃO DA FORMATURA · TURMA 32 · COLÉGIO EME
 ============================================
 
-Aqui estão as ${TELAS.length} telas da cerimônia, animadas, na ordem do roteiro.
+Aqui estão as ${LISTA.length} telas da cerimônia, animadas, na ordem do roteiro.
 É uma tela por momento, sem som: a música e o vídeo da trajetória não estão
 aqui (o vídeo vem em outro pendrive).
 
@@ -473,17 +804,30 @@ async function congelar(pagina, segundos) {
   }, segundos * 1000);
 }
 
+const programaHtml = DE ? readFileSync(DE, 'utf8') : programa();
+
 rmSync(saida, { recursive: true, force: true });
 mkdirSync(join(saida, 'telas'), { recursive: true });
 if (COM_VIDEOS) mkdirSync(join(saida, 'videos'), { recursive: true });
 const quadros = join(saida, '.quadros');
+writeFileSync(join(saida, 'ABRIR O TELÃO.html'), programaHtml);
 
+// Everything is captured from the program itself, at full size: each screen
+// shown with no fade, its animations frozen at the wanted moment.
 const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA } });
+await pagina.goto(pathToFileURL(join(saida, 'ABRIR O TELÃO.html')).href, { waitUntil: 'load' });
+await pagina.evaluate(() => document.fonts.ready);
+await pagina.addStyleTag({ content: '#ajuda, #transicao, #editor { display: none !important; }' });
+LISTA = await pagina.evaluate(() => telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '' })));
+
 const imagens = [];
-for (const [i, t] of TELAS.entries()) {
-  await pagina.setContent(paginaDeCaptura(t), { waitUntil: 'load' });
-  await pagina.evaluate(() => document.fonts.ready);
+for (const [i, t] of LISTA.entries()) {
+  await pagina.evaluate((n) => {
+    telas.forEach((t) => t.classList.remove('ativa', 'visivel'));
+    atual = -1;
+    mostrar(n, true);
+  }, i);
 
   // The still: the moment the entrance is over.
   await congelar(pagina, ENTRADA);
@@ -515,7 +859,7 @@ for (const [i, t] of TELAS.entries()) {
       join(saida, 'videos', numerado(i, 'mp4')),
     ]);
   }
-  console.log('✓', TELAS[i].nome);
+  console.log('✓', t.nome);
 }
 await navegador.close();
 rmSync(quadros, { recursive: true, force: true });
@@ -540,7 +884,7 @@ imagens.forEach((jpg) => {
 const pptxBytes = Buffer.from(await pptx.write({ outputType: 'nodebuffer' }));
 
 const arquivos = {
-  'ABRIR O TELÃO.html': Buffer.from(programa()),
+  'ABRIR O TELÃO.html': Buffer.from(programaHtml),
   'Telão Turma 32.pdf': pdfBytes,
   'Telão Turma 32.pptx': pptxBytes,
   // CRLF so it reads right in Windows' Notepad.
@@ -556,7 +900,7 @@ for (const [nome, bytes] of Object.entries(arquivos)) pasta[nome] = [new Uint8Ar
 pasta.telas = Object.fromEntries(imagens.map((jpg, i) => [numerado(i, 'jpg'), [new Uint8Array(jpg), { level: 0 }]]));
 if (COM_VIDEOS) {
   pasta.videos = Object.fromEntries(
-    TELAS.map((_, i) => numerado(i, 'mp4'))
+    LISTA.map((_, i) => numerado(i, 'mp4'))
       .filter((nome) => existsSync(join(saida, 'videos', nome)))
       .map((nome) => [nome, [new Uint8Array(readFileSync(join(saida, 'videos', nome))), { level: 0 }]]),
   );

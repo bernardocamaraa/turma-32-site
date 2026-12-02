@@ -591,7 +591,18 @@ fala, o nome em letra menor embaixo.
 | `LEIA-ME.txt` | Instruções para o técnico e a ordem das telas. |
 | `Telao-Turma-32.zip` | Tudo junto, para descompactar no pendrive. |
 
-A lista das telas fica no topo do script. Para gerar de novo depois de mudar
+O programa tem um editor (Shift+E): dá para mudar os textos, arrastar e
+redimensionar o logo e os textos, mudar cores, criar textos e telas, apagar e
+reordenar. "Salvar" baixa o novo `ABRIR O TELÃO.html`, que vai para o
+pendrive no lugar do antigo. As telas paradas, o PDF, o PowerPoint e os
+vídeos saem do próprio programa, então dá para gerá-los a partir do arquivo
+editado:
+
+```bash
+node scripts/gerar-telao.mjs --de "caminho/ABRIR O TELÃO.html"
+```
+
+A lista inicial das telas fica no topo do script. Para gerar de novo depois de mudar
 (segundos; precisa de Playwright, ffmpeg e da fonte Inter Display instalada):
 
 ```bash
