@@ -575,22 +575,32 @@ escolhe quantos quer de cada modelo de adesivo para distribuir no baile.
 ## Telão da formatura
 
 `scripts/gerar-telao.mjs` gera as telas do telão da cerimônia, uma por
-momento do roteiro, no visual do site, e tudo o que vai no pendrive para a
-casa de festas, em vários formatos, porque não sabemos o que o técnico de
-lá usa:
+momento do roteiro (mais o "Seja bem-vindo" da chegada e a da pista de
+dança), animadas no visual do site, e tudo o que vai no pendrive para a casa
+de festas, em vários formatos, porque não sabemos o que o técnico de lá usa:
 
 | Arquivo (em `telao/`) | O que é |
 | --- | --- |
-| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. |
-| `Telão Turma 32.pptx` / `.pdf` | As mesmas telas para PowerPoint ou leitor de PDF. |
-| `telas/` | As telas em JPG 1920×1080, numeradas na ordem. |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas são desenhadas ao vivo, animadas; fontes e imagens vão dentro do arquivo. |
+| `videos/` | Cada tela em MP4 Full HD (~1 minuto, para deixar repetindo), com a mesma animação. |
+| `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF. |
+| `telas/` | As telas paradas em JPG 1920×1080, numeradas na ordem. |
 | `LEIA-ME.txt` | Instruções para o técnico e a ordem das telas. |
 | `Telao-Turma-32.zip` | Tudo junto, para descompactar no pendrive. |
 
-A lista das telas fica no topo do script. Para gerar de novo depois de mudar:
+A animação é CSS puro: o programa toca ao vivo, e os vídeos saem da mesma
+página, quadro a quadro. A lista das telas fica no topo do script. Para gerar
+de novo depois de mudar (uns 15 minutos, quase tudo nos vídeos; precisa de
+Playwright, ffmpeg e da fonte Inter Display instalada):
 
 ```bash
 node scripts/gerar-telao.mjs
+```
+
+Só o programa e as telas paradas, sem os vídeos (segundos):
+
+```bash
+node scripts/gerar-telao.mjs --sem-videos
 ```
 
 A pasta `telao/` não vai para o Git.
