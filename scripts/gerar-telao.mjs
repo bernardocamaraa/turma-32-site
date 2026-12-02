@@ -9,8 +9,8 @@
 //                                screens are drawn live, animated; fonts and
 //                                images live inside the file, so it works
 //                                alone and offline.
-//   telao/videos/NN - Nome.mp4   each screen as a ~1 minute video, the same
-//                                animation, for any TV or player
+//   telao/videos/NN - Nome.mp4   (with --videos) each screen as a ~1 minute
+//                                video, the same animation, for any TV or player
 //   telao/telas/NN - Nome.jpg    each screen as a still image
 //   telao/Telão Turma 32.pdf     the stills, one page per screen
 //   telao/Telão Turma 32.pptx    the stills, one slide per screen
@@ -26,11 +26,16 @@
 // seconds), then a loop whose every animation divides CICLO seconds, so the
 // video can repeat the loop with no visible seam.
 //
-// Run again whenever the list below changes (takes ~15 minutes, mostly the
-// videos):
+// Going forward in the program plays the class's own transition between
+// screens (the 32 slams in, then a brush stroke uncovers the next screen):
+// scripts/telao-transicao.webm, made from the green-screen video with
+//   ffmpeg -i transicao-verde.mp4 -vf "chromakey=0x00FF00:0.22:0.06,despill=type=green,format=yuva420p" \
+//     -c:v libvpx-vp9 -b:v 0 -crf 30 -row-mt 1 -auto-alt-ref 0 -an scripts/telao-transicao.webm
+//
+// Run again whenever the list below changes (seconds):
 //   node scripts/gerar-telao.mjs
-// Or only the program and the stills, without the videos:
-//   node scripts/gerar-telao.mjs --sem-videos
+// With the videos too (~15 minutes):
+//   node scripts/gerar-telao.mjs --videos
 // Needs Playwright (like gerar-previas.mjs), ffmpeg, and the Inter Display
 // font installed (/usr/share/fonts/opentype/inter).
 
@@ -48,31 +53,33 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
 const saida = join(raiz, 'telao');
-const SEM_VIDEOS = process.argv.includes('--sem-videos');
+const COM_VIDEOS = process.argv.includes('--videos');
 
 /**
  * The screens, in the order of the script. `momento` is the script's item,
- * listed in LEIA-ME so the technician can follow along (never on screen); `sobre` is the small blue line, `titulo` the big one (a list of
- * names is joined by a smaller "e"), `linha` the grey one below. `pista`
- * makes the dance-floor screen: the same look, to a beat.
+ * listed in LEIA-ME so the technician can follow along (never on screen).
+ * `titulo` is the big line — what is happening, or who is being honored —
+ * and `nomes` the smaller one below: who speaks. Nothing else goes on
+ * screen. `lado` puts the logo beside the title; `pista` is the dance floor:
+ * just the logo, large, to a beat.
  */
 const TELAS = [
-  { nome: 'Seja Bem-vindo', momento: 'Antes de começar · chegada dos convidados', sobre: 'Formatura 2026 · Colégio EME', titulo: 'Seja bem-vindo', linha: 'Turma 32' },
-  { nome: 'Abertura', momento: '1 · Abertura', sobre: 'Turma 32', titulo: 'Colação de Grau', linha: '3º ano do Ensino Médio · Colégio EME' },
-  { nome: 'Entrada dos Formandos', momento: '2 · Entrada dos formandos', sobre: 'Recebam com aplausos', titulo: 'Entrada dos Formandos', linha: 'Turma 32' },
-  { nome: 'Entrada dos Professores', momento: '3 · Entrada dos professores', sobre: 'Aplausos aos nossos mestres', titulo: 'Entrada dos Professores', linha: 'Turma 32' },
-  { nome: 'Homenagem aos Pais', momento: '4 · Homenagem aos pais', sobre: 'Homenagem aos pais', titulo: 'Caio Bezerra', linha: 'Em nome da Turma 32' },
-  { nome: 'Homenagem aos Mestres', momento: '5 · Homenagem aos mestres', sobre: 'Homenagem aos mestres', titulo: 'Lívia Whitaker', linha: 'Em nome da Turma 32' },
-  { nome: 'Homenagem às Professoras', momento: '5.1 · Homenagem à Prof.ª Flávia e à Prof.ª Lorena', sobre: 'Homenagem às professoras Flávia e Lorena', titulo: ['Guilherme Warrak', 'João Pedro Jardim'], linha: 'Em nome da Turma 32' },
-  { nome: 'Homenagem dos Professores', momento: '5.2 · Homenagem dos professores aos alunos', sobre: 'Homenagem aos alunos', titulo: ['Prof.ª Flávia', 'Prof.ª Lorena'], linha: 'Para a Turma 32' },
-  { nome: 'Oradores', momento: '6 · Oradores', sobre: 'Oradores da turma', titulo: ['Bernardo Câmara', 'Laura Viana'], linha: 'Turma 32' },
-  { nome: 'Nossa Trajetória', momento: '7 · Vídeo (antes do vídeo)', sobre: 'A seguir', titulo: 'Nossa Trajetória', linha: 'Os três anos da Turma 32 no Ensino Médio' },
-  { nome: 'Juramento', momento: '8 · Juramento', sobre: 'Juramento', titulo: 'Arthur Caetano', linha: 'Turma 32' },
-  { nome: 'Imposição de Grau', momento: '9 · Imposição de grau', sobre: 'Turma 32', titulo: 'Imposição de Grau', linha: 'Colégio EME · 2026' },
-  { nome: 'Entrega dos Diplomas', momento: '10 · Entrega simbólica dos diplomas', sobre: 'Turma 32', titulo: 'Entrega dos Diplomas', linha: 'Aplaudam, e muito, cada formando!' },
-  { nome: 'Encerramento', momento: '11 · Encerramento', sobre: 'Encerramento', titulo: 'Obrigado!', linha: 'A Turma 32 agradece a presença de todos' },
-  { nome: 'Descida da Escada', momento: '12 · Descida da escada', sobre: 'Agora é festa', titulo: 'Descida da Escada', linha: 'Turma 32' },
-  { nome: 'Parabéns', momento: 'Fim da cerimônia', sobre: 'Colégio EME · 2026', titulo: 'Parabéns, Turma 32!', linha: '' },
+  { nome: 'Seja Bem-vindo', momento: 'Antes de começar · chegada dos convidados', titulo: 'Seja bem-vindo', lado: true },
+  { nome: 'Abertura', momento: '1 · Abertura', titulo: 'Colação de Grau' },
+  { nome: 'Entrada dos Formandos', momento: '2 · Entrada dos formandos', titulo: 'Entrada dos Formandos' },
+  { nome: 'Entrada dos Professores', momento: '3 · Entrada dos professores', titulo: 'Entrada dos Professores' },
+  { nome: 'Homenagem aos Pais', momento: '4 · Homenagem aos pais', titulo: 'Homenagem aos Pais', nomes: ['Caio Bezerra'] },
+  { nome: 'Homenagem aos Mestres', momento: '5 · Homenagem aos mestres', titulo: 'Homenagem aos Mestres', nomes: ['Lívia Whitaker'] },
+  { nome: 'Homenagem às Professoras', momento: '5.1 · Homenagem à Prof.ª Flávia e à Prof.ª Lorena', titulo: 'Homenagem às Professoras Flávia e Lorena', nomes: ['Guilherme Warrak', 'João Pedro Jardim'] },
+  { nome: 'Homenagem aos Alunos', momento: '5.2 · Homenagem dos professores aos alunos', titulo: 'Homenagem aos Alunos', nomes: ['Prof.ª Flávia', 'Prof.ª Lorena'] },
+  { nome: 'Oradores', momento: '6 · Oradores', titulo: 'Oradores da Turma', nomes: ['Bernardo Câmara', 'Laura Viana'] },
+  { nome: 'Nossa Trajetória', momento: '7 · Vídeo (antes do vídeo)', titulo: 'Nossa Trajetória' },
+  { nome: 'Juramento', momento: '8 · Juramento', titulo: 'Juramento', nomes: ['Arthur Caetano'] },
+  { nome: 'Imposição de Grau', momento: '9 · Imposição de grau', titulo: 'Imposição de Grau' },
+  { nome: 'Entrega dos Diplomas', momento: '10 · Entrega simbólica dos diplomas', titulo: 'Entrega dos Diplomas' },
+  { nome: 'Encerramento', momento: '11 · Encerramento', titulo: 'Obrigado!' },
+  { nome: 'Descida da Escada', momento: '12 · Descida da escada', titulo: 'Descida da Escada' },
+  { nome: 'Parabéns', momento: 'Fim da cerimônia', titulo: 'Parabéns, Turma 32!' },
   { nome: 'Pista de Dança', momento: 'Pista de dança · deixar rodando', pista: true },
 ];
 
@@ -107,7 +114,6 @@ const FONTES = [
   .join('\n');
 
 const escapar = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const textoDoTitulo = (titulo = '') => (Array.isArray(titulo) ? titulo.join(' e ') : titulo);
 
 /** A fixed "random", so every run draws the same particles. */
 function sorteio(semente) {
@@ -131,12 +137,13 @@ function particulas(pista) {
 }
 
 /** The title, one span per word, so the words come in one after the other. */
-function titulo(t) {
-  const partes = Array.isArray(t.titulo)
-    ? t.titulo.flatMap((nome, i) => [...(i ? [{ e: true, p: 'e' }] : []), ...nome.split(' ').map((p) => ({ p }))])
-    : t.titulo.split(' ').map((p) => ({ p }));
-  return partes.map(({ p, e }, i) => `<span class="w${e ? ' e' : ''}" style="--i:${i}">${escapar(p)}</span>`).join(' ');
-}
+const titulo = (t) => t.titulo.split(' ').map((p, i) => `<span class="w" style="--i:${i}">${escapar(p)}</span>`).join(' ');
+
+/** "A e B", the "e" lighter. */
+const nomes = (t) => t.nomes.map(escapar).join(' <span class="e">e</span> ');
+
+/** The class's transition between screens, inside the program. */
+const TRANSICAO = base64(join(raiz, 'scripts', 'telao-transicao.webm'));
 
 /** CSS shared by every screen (the program and the capture page). */
 const ESTILO = `
@@ -178,8 +185,6 @@ ${FONTES}
 @keyframes logoEntra { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
 @keyframes flutua { from { transform: translate3d(0, 6px, 0); } to { transform: translate3d(0, -10px, 0); } }
 
-.tela .sobre { font-size: 44px; font-weight: 600; color: #a9d3e8; letter-spacing: -.01em; margin-bottom: 18px;
-        animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) .55s both; }
 .tela h1 { margin: 0; max-width: 1640px; text-wrap: balance; font-size: 136px; font-weight: 800; line-height: 1.04;
         letter-spacing: -.04em; padding-bottom: .08em; }
 .tela.longo h1 { font-size: 104px; }
@@ -187,14 +192,21 @@ ${FONTES}
         background-image: linear-gradient(105deg, transparent 38%, rgba(214,238,250,.95) 50%, transparent 62%),
                           linear-gradient(180deg, #fff 40%, #a1a1a6 100%);
         background-size: 320% 100%, 100% 100%; background-repeat: no-repeat; background-position: 130% 0, 0 0;
-        animation: palavra .85s cubic-bezier(.2,.75,.2,1) calc(.85s + var(--i) * .11s) both,
+        animation: palavra .85s cubic-bezier(.2,.75,.2,1) calc(.5s + var(--i) * .11s) both,
                    reflexo ${CICLO}s ease-in-out calc(${ENTRADA}s + 1s + var(--i) * .09s) infinite; }
-.tela h1 .w.e { font-weight: 500; font-size: .62em; letter-spacing: -.01em; padding-left: .1em; padding-right: .1em; }
 @keyframes palavra { from { opacity: 0; transform: translate3d(0, 46px, 0); } to { opacity: 1; transform: none; } }
 @keyframes reflexo { 0% { background-position: 130% 0, 0 0; } 16% { background-position: -30% 0, 0 0; }
                      100% { background-position: -30% 0, 0 0; } }
-.tela .linha { margin-top: 26px; font-size: 40px; color: #a1a1a6; letter-spacing: -.005em;
-        animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) 1.6s both; }
+.tela .nomes { margin-top: 30px; font-size: 64px; font-weight: 600; color: #f5f5f7; letter-spacing: -.02em;
+        animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) 1.4s both; }
+.tela .nomes .e { font-weight: 400; color: #a1a1a6; padding: 0 .1em; }
+
+/* side by side: the logo on the left, the title beside it */
+.tela.lado .tudo { flex-direction: row; gap: 90px; }
+.tela.lado .logo { margin: 0; }
+.tela.lado .logo img { height: 520px; }
+.tela.lado h1 { max-width: 900px; text-align: left; font-size: 168px; line-height: .98; }
+.tela.lado .brilho { left: 33%; top: 540px; }
 @keyframes sobeEntra { from { opacity: 0; transform: translate3d(0, 24px, 0); } to { opacity: 1; transform: none; } }
 @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
 
@@ -219,17 +231,16 @@ ${FONTES}
 
 /** One screen's markup. */
 function tela(t, logo = LOGO) {
-  const longo = textoDoTitulo(t.titulo).length > 22;
-  return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}">
+  const longo = !t.lado && (t.titulo ?? '').length > 26;
+  return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}${t.lado ? ' lado' : ''}">
   <div class="mural"><div></div></div>
   ${t.pista ? '<div class="feixes"><div></div></div>' : ''}
   <div class="brilho"><div></div></div>
   <div class="poeira">${particulas(t.pista)}</div>
   <div class="tudo">
     <div class="logo"><img src="${logo}" alt=""></div>
-    ${t.sobre ? `<div class="sobre">${escapar(t.sobre)}</div>` : ''}
     ${t.titulo ? `<h1>${titulo(t)}</h1>` : ''}
-    ${t.linha ? `<div class="linha">${escapar(t.linha)}</div>` : ''}
+    ${t.nomes ? `<div class="nomes">${nomes(t)}</div>` : ''}
   </div>
 </section>`;
 }
@@ -259,13 +270,14 @@ function programa() {
   #ajuda h2 { margin: 0 0 12px; font-size: 34px; color: #a9d3e8; }
   #ajuda b { color: #a9d3e8; }
   #ajuda p.comecar { margin: 22px 0 0; font-size: 26px; font-weight: bold; }
-  #numero { position: fixed; left: 24px; bottom: 18px; color: #6e6e73; font: 18px Arial, sans-serif; opacity: 0; transition: opacity .3s; z-index: 1; }
-  #numero.mostrar { opacity: .8; }
+  /* The class's transition: over everything, see-through where it was green. */
+  #transicao { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; pointer-events: none; }
+  #palco .tela.sem-fade { transition: none; }
 </style></head><body>
 <div id="palco">
 ${TELAS.map((t) => tela(t, '')).join('\n')}
 </div>
-<div id="numero"></div>
+<video id="transicao" muted playsinline preload="auto"></video>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32</h2>
   São ${TELAS.length} telas, na ordem do roteiro da cerimônia.<br>
@@ -284,10 +296,8 @@ document.querySelectorAll('#palco .logo img').forEach((img) => { img.src = LOGO;
 const palco = document.getElementById('palco');
 const telas = [...palco.querySelectorAll('.tela')];
 const ajuda = document.getElementById('ajuda');
-const numero = document.getElementById('numero');
 let atual = -1;
 let digitado = '';
-let timerNumero = 0;
 
 function encaixar() {
   const k = Math.min(innerWidth / ${LARGURA}, innerHeight / ${ALTURA});
@@ -296,7 +306,47 @@ function encaixar() {
 addEventListener('resize', encaixar);
 encaixar();
 
-function mostrar(n) {
+// The transition, from the bytes inside this file.
+const transicao = document.getElementById('transicao');
+let comTransicao = false;
+try {
+  const bytes = Uint8Array.from(atob('${TRANSICAO}'), (c) => c.charCodeAt(0));
+  transicao.src = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }));
+  transicao.addEventListener('canplaythrough', () => { comTransicao = true; }, { once: true });
+  transicao.addEventListener('error', () => { comTransicao = false; });
+  transicao.load();
+} catch (e) {}
+/** When the next screen goes in behind it: just before the brush stroke starts uncovering it. */
+const TROCA = 1.4;
+let emTransicao = false;
+
+/** Next screen, through the transition (or a fade, where the video can't play). */
+function avancar() {
+  if (emTransicao) return; // a second press mid-transition would skip a screen
+  const n = atual + 1;
+  if (n >= telas.length) return mostrar(n);
+  if (!comTransicao || document.body.classList.contains('preto')) return mostrar(n);
+  emTransicao = true;
+  let trocou = false;
+  const trocar = () => { if (!trocou) { trocou = true; mostrar(n, true); } };
+  const fim = () => {
+    trocar();
+    transicao.style.display = 'none';
+    emTransicao = false;
+  };
+  const vigia = () => {
+    if (!emTransicao) return;
+    if (transicao.currentTime >= TROCA) trocar();
+    requestAnimationFrame(vigia);
+  };
+  transicao.onended = fim;
+  transicao.currentTime = 0;
+  transicao.style.display = 'block';
+  transicao.play().then(() => requestAnimationFrame(vigia)).catch(() => { comTransicao = false; fim(); });
+  setTimeout(() => { if (emTransicao) fim(); }, 4000); // never stuck
+}
+
+function mostrar(n, semFade) {
   n = Math.max(0, Math.min(telas.length - 1, n));
   document.body.classList.remove('preto');
   if (n === atual) return;
@@ -305,17 +355,16 @@ function mostrar(n) {
     antes.classList.remove('visivel');
     // Taken off once faded: a screen that isn't showing costs nothing, and
     // showing it again starts its entrance over.
-    setTimeout(() => { if (!antes.classList.contains('visivel')) antes.classList.remove('ativa'); }, 520);
+    if (semFade) antes.classList.remove('ativa');
+    else setTimeout(() => { if (!antes.classList.contains('visivel')) antes.classList.remove('ativa'); }, 520);
   }
   atual = n;
   const tela = telas[n];
+  tela.classList.toggle('sem-fade', !!semFade);
   tela.classList.add('ativa');
   void tela.offsetWidth;
   tela.classList.add('visivel');
-  numero.textContent = (n + 1) + ' de ' + telas.length + ' · ' + NOMES[n];
-  numero.classList.add('mostrar');
-  clearTimeout(timerNumero);
-  timerNumero = setTimeout(() => numero.classList.remove('mostrar'), 1600);
+  document.title = (n + 1) + '/' + telas.length + ' · ' + NOMES[n] + ' · Telão Turma 32';
 }
 
 function telaCheia() {
@@ -331,7 +380,7 @@ function comecar() {
   return true;
 }
 
-document.addEventListener('click', () => { if (!comecar()) mostrar(atual + 1); });
+document.addEventListener('click', () => { if (!comecar()) avancar(); });
 document.addEventListener('contextmenu', (e) => { e.preventDefault(); mostrar(atual - 1); });
 document.addEventListener('keydown', (e) => {
   const k = e.key;
@@ -341,7 +390,7 @@ document.addEventListener('keydown', (e) => {
   if (/^[0-9]$/.test(k)) { digitado = (digitado + k).slice(-2); return; }
   if (k === 'Enter' && digitado) { e.preventDefault(); mostrar(Number(digitado) - 1); digitado = ''; return; }
   digitado = '';
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); mostrar(atual + 1); }
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); avancar(); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); mostrar(atual - 1); }
   else if (k === 'Home') { e.preventDefault(); mostrar(0); }
   else if (k === 'End') { e.preventDefault(); mostrar(telas.length - 1); }
@@ -376,14 +425,16 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
      Primeira tela ..... Home       Última tela ... End
      Ir para uma tela .. digite o número e Enter (ex.: 1 1 Enter = tela 11)
      Ajuda ............. H          Sair da tela cheia ... Esc
+   Para a frente, cada troca passa pela vinheta da turma (uns 2 segundos);
+   espere ela acabar antes de apertar de novo. Voltar e pular são diretos.
    Na última tela ele fica parado: não fecha nem volta sozinho.
 
-2) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
+${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
                           animação. Cada vídeo tem cerca de 1 minuto: deixem
                           no modo "repetir" do player.
-3) Telão Turma 32.pptx  — PowerPoint (F5 para apresentar), telas paradas
-4) Telão Turma 32.pdf   — qualquer leitor de PDF, telas paradas
-5) Pasta "telas"        — as telas paradas em JPG (1920×1080, Full HD 16:9)
+` : ''}${COM_VIDEOS ? 3 : 2}) Telão Turma 32.pptx  — PowerPoint (F5 para apresentar), telas paradas
+${COM_VIDEOS ? 4 : 3}) Telão Turma 32.pdf   — qualquer leitor de PDF, telas paradas
+${COM_VIDEOS ? 5 : 4}) Pasta "telas"        — as telas paradas em JPG (1920×1080, Full HD 16:9)
 
 ORDEM DAS TELAS
 ${linhas.join('\n')}
@@ -408,7 +459,7 @@ async function congelar(pagina, segundos) {
 
 rmSync(saida, { recursive: true, force: true });
 mkdirSync(join(saida, 'telas'), { recursive: true });
-if (!SEM_VIDEOS) mkdirSync(join(saida, 'videos'), { recursive: true });
+if (COM_VIDEOS) mkdirSync(join(saida, 'videos'), { recursive: true });
 const quadros = join(saida, '.quadros');
 
 const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -424,7 +475,7 @@ for (const [i, t] of TELAS.entries()) {
   imagens.push(jpg);
   writeFileSync(join(saida, 'telas', numerado(i, 'jpg')), jpg);
 
-  if (!SEM_VIDEOS) {
+  if (COM_VIDEOS) {
     // The entrance, then one loop; ffmpeg repeats the loop.
     rmSync(quadros, { recursive: true, force: true });
     mkdirSync(join(quadros, 'entrada'), { recursive: true });
@@ -487,7 +538,7 @@ for (const [nome, bytes] of Object.entries(arquivos)) {
 const pasta = {};
 for (const [nome, bytes] of Object.entries(arquivos)) pasta[nome] = [new Uint8Array(bytes), { level: 0 }];
 pasta.telas = Object.fromEntries(imagens.map((jpg, i) => [numerado(i, 'jpg'), [new Uint8Array(jpg), { level: 0 }]]));
-if (!SEM_VIDEOS) {
+if (COM_VIDEOS) {
   pasta.videos = Object.fromEntries(
     TELAS.map((_, i) => numerado(i, 'mp4'))
       .filter((nome) => existsSync(join(saida, 'videos', nome)))
