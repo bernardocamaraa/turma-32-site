@@ -1,5 +1,6 @@
 // Generates the screens for the party's big screen (telão), one per moment of
-// the ceremony script (roteiro), animated, and everything that goes on the
+// the ceremony script (roteiro), animated in the look of the class's
+// transition (black and white, film grain, the 32 glowing white), and everything that goes on the
 // pen drive handed to the venue — in several formats, since we don't know
 // what their technician uses:
 //
@@ -98,7 +99,6 @@ const VOLTAS = 7;
 const base64 = (caminho) => readFileSync(caminho).toString('base64');
 const asset = (nome) => `data:image/png;base64,${base64(join(raiz, 'public', 'assets', nome))}`;
 const LOGO = asset('logo-32.png');
-const MURAL = asset('assinaturas-mural.png');
 const PASTA_FONTES = '/usr/share/fonts/opentype/inter';
 const FONTES = [
   [400, 'InterDisplay-Regular.otf'],
@@ -124,17 +124,30 @@ function sorteio(semente) {
   };
 }
 
-/** Ice-blue specks rising through the background. Periods divide CICLO. */
-function particulas(pista) {
+/**
+ * Film dust, like the transition's: tiny white specks, most of them still
+ * and faint, some popping in for a frame or two. Periods divide CICLO.
+ */
+function poeira() {
   const r = sorteio(32);
-  const periodo = pista ? CICLO / 2 : CICLO;
-  return Array.from({ length: 46 }, () => {
-    const tamanho = 3 + r() * 7;
-    return `<i style="left:${(r() * 100).toFixed(2)}%; top:${(70 + r() * 40).toFixed(2)}%; width:${tamanho.toFixed(1)}px; height:${tamanho.toFixed(1)}px;
-      --sobe:${-(500 + r() * 700).toFixed(0)}px; --opac:${(0.25 + r() * 0.55).toFixed(2)};
-      animation-duration:${periodo}s; animation-delay:${-(r() * periodo).toFixed(2)}s"></i>`;
-  }).join('');
+  const ponto = (classe, estilo) =>
+    `<i class="${classe}" style="left:${(r() * 100).toFixed(2)}%; top:${(r() * 100).toFixed(2)}%; ${estilo}"></i>`;
+  const paradas = Array.from({ length: 110 }, () => {
+    const tamanho = (1 + r() * 2).toFixed(1);
+    return ponto('', `width:${tamanho}px; height:${tamanho}px; opacity:${(0.18 + r() * 0.5).toFixed(2)}`);
+  });
+  const piscando = Array.from({ length: 40 }, () => {
+    const tamanho = (1.5 + r() * 3).toFixed(1);
+    const periodo = [CICLO / 4, CICLO / 2, CICLO][Math.floor(r() * 3)];
+    return ponto('pisca', `width:${tamanho}px; height:${tamanho}px; animation-duration:${periodo}s; animation-delay:${-(r() * periodo).toFixed(2)}s`);
+  });
+  return [...paradas, ...piscando].join('');
 }
+
+/** Film grain: grey noise, drawn once, jumped around a few times a second. */
+const GRAO = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="300" height="300" filter="url(#g)"/></svg>`,
+)}`;
 
 /** The title, one span per word, so the words come in one after the other. */
 const titulo = (t) => t.titulo.split(' ').map((p, i) => `<span class="w" style="--i:${i}">${escapar(p)}</span>`).join(' ');
@@ -152,34 +165,39 @@ ${FONTES}
         font-family: "Telao Inter", "Inter Display", "Inter", Arial, sans-serif; color: #f5f5f7; -webkit-font-smoothing: antialiased; }
 .tela * { box-sizing: border-box; }
 
-/* background: the class's signatures, drifting slowly */
-.tela .mural { position: absolute; inset: -60px; animation: aparece 1.4s ease-out both; }
-.tela .mural > div { position: absolute; inset: 0; background: url(${MURAL}) center/2000px; opacity: .26;
-        -webkit-mask-image: radial-gradient(ellipse 62% 80% at 50% 45%, #000 10%, transparent 75%);
-        animation: deriva ${CICLO / 2}s ease-in-out infinite alternate; will-change: transform; }
-@keyframes deriva { from { transform: translate3d(-26px, 6px, 0); } to { transform: translate3d(26px, -6px, 0); } }
+/* background, like the transition's: charcoal, a soft light in the middle,
+   darker edges, film grain, dust, and a faint flicker */
+.tela { background: radial-gradient(ellipse 60% 70% at 50% 46%, #1c1c1c 0%, #161616 50%, #101010 100%); }
+.tela .grao { position: absolute; inset: -150px; background: url("${GRAO}") 0 0/300px; opacity: .2;
+        animation: grao .5s steps(1) infinite; will-change: transform; }
+@keyframes grao { 0% { transform: translate3d(0, 0, 0); } 20% { transform: translate3d(-63px, 41px, 0); }
+                  40% { transform: translate3d(87px, -29px, 0); } 60% { transform: translate3d(-31px, -97px, 0); }
+                  80% { transform: translate3d(52px, 76px, 0); } }
+.tela .luz { position: absolute; inset: 0; background: #fff; opacity: 0; animation: luz 1s steps(1) infinite; }
+@keyframes luz { 0% { opacity: 0; } 30% { opacity: .018; } 45% { opacity: 0; } 70% { opacity: .01; } 85% { opacity: 0; } }
+.tela .vinheta { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 80% at 50% 48%, transparent 55%, rgba(0,0,0,.55) 100%); }
 
-/* the blue glow behind the logo, breathing */
+/* the white light behind the logo, breathing */
 .tela .brilho { position: absolute; left: 50%; top: 300px; width: 1000px; height: 1000px; margin: -500px 0 0 -500px;
         animation: acende 1.6s ease-out both; }
 .tela .brilho > div { position: absolute; inset: 0; border-radius: 50%;
-        background: radial-gradient(circle, rgba(169,211,232,.34), rgba(169,211,232,0) 62%);
+        background: radial-gradient(circle, rgba(255,255,255,.11), rgba(255,255,255,0) 55%);
         animation: respira ${CICLO / 2}s ease-in-out infinite alternate; will-change: transform, opacity; }
 @keyframes acende { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
-@keyframes respira { from { transform: scale(.94); opacity: .8; } to { transform: scale(1.08); opacity: 1; } }
+@keyframes respira { from { transform: scale(.94); opacity: .75; } to { transform: scale(1.08); opacity: 1; } }
 
-/* specks */
-.tela .poeira { position: absolute; inset: 0; animation: aparece 2s ease-out both; }
-.tela .poeira i { position: absolute; border-radius: 50%; background: #a9d3e8; box-shadow: 0 0 12px rgba(169,211,232,.8);
-        animation-name: sobe; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform, opacity; }
-@keyframes sobe { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 15% { opacity: var(--opac); } 80% { opacity: var(--opac); }
-                  100% { transform: translate3d(0, var(--sobe), 0); opacity: 0; } }
+/* dust */
+.tela .poeira { position: absolute; inset: 0; }
+.tela .poeira i { position: absolute; border-radius: 50%; background: #fff; }
+.tela .poeira i.pisca { opacity: 0; animation-name: pisca; animation-timing-function: steps(1); animation-iteration-count: infinite; }
+@keyframes pisca { 0% { opacity: 0; } 6% { opacity: .9; } 9% { opacity: 0; } 51% { opacity: .6; } 53% { opacity: 0; } }
 
 /* content */
 .tela .tudo { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
         justify-content: center; text-align: center; padding: 0 140px; }
 .tela .logo { margin-bottom: 44px; animation: logoEntra 1.2s cubic-bezier(.2,.75,.2,1) .1s both; }
-.tela .logo img { display: block; height: 300px; filter: drop-shadow(0 0 56px rgba(169,211,232,.3));
+.tela .logo img { display: block; height: 300px;
+        filter: grayscale(1) brightness(1.25) contrast(1.15) drop-shadow(0 0 10px rgba(255,255,255,.55)) drop-shadow(0 0 46px rgba(255,255,255,.22));
         animation: flutua ${CICLO / 2}s ease-in-out infinite alternate; will-change: transform; }
 .tela.longo .logo img { height: 250px; }
 @keyframes logoEntra { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
@@ -188,18 +206,14 @@ ${FONTES}
 .tela h1 { margin: 0; max-width: 1640px; text-wrap: balance; font-size: 136px; font-weight: 800; line-height: 1.04;
         letter-spacing: -.04em; padding-bottom: .08em; }
 .tela.longo h1 { font-size: 104px; }
-.tela h1 .w { display: inline-block; padding-bottom: .06em; color: transparent; -webkit-background-clip: text; background-clip: text;
-        background-image: linear-gradient(105deg, transparent 38%, rgba(214,238,250,.95) 50%, transparent 62%),
-                          linear-gradient(180deg, #fff 40%, #a1a1a6 100%);
-        background-size: 320% 100%, 100% 100%; background-repeat: no-repeat; background-position: 130% 0, 0 0;
-        animation: palavra .85s cubic-bezier(.2,.75,.2,1) calc(.5s + var(--i) * .11s) both,
-                   reflexo ${CICLO}s ease-in-out calc(${ENTRADA}s + 1s + var(--i) * .09s) infinite; }
+.tela h1 .w { display: inline-block; padding-bottom: .06em; color: #fff;
+        text-shadow: 0 0 6px rgba(255,255,255,.45), 0 0 34px rgba(255,255,255,.22);
+        animation: palavra .85s cubic-bezier(.2,.75,.2,1) calc(.5s + var(--i) * .11s) both; }
 @keyframes palavra { from { opacity: 0; transform: translate3d(0, 46px, 0); } to { opacity: 1; transform: none; } }
-@keyframes reflexo { 0% { background-position: 130% 0, 0 0; } 16% { background-position: -30% 0, 0 0; }
-                     100% { background-position: -30% 0, 0 0; } }
-.tela .nomes { margin-top: 30px; font-size: 64px; font-weight: 600; color: #f5f5f7; letter-spacing: -.02em;
+.tela .nomes { margin-top: 30px; font-size: 64px; font-weight: 600; color: #e6e6e6; letter-spacing: -.02em;
+        text-shadow: 0 0 22px rgba(255,255,255,.18);
         animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) 1.4s both; }
-.tela .nomes .e { font-weight: 400; color: #a1a1a6; padding: 0 .1em; }
+.tela .nomes .e { font-weight: 400; color: #9a9a9a; padding: 0 .1em; }
 
 /* side by side: the logo on the left, the title beside it */
 .tela.lado .tudo { flex-direction: row; gap: 90px; }
@@ -214,12 +228,12 @@ ${FONTES}
 .tela .feixes { position: absolute; left: 50%; top: 330px; width: 2600px; height: 2600px; margin: -1300px 0 0 -1300px;
         animation: aparece 1.6s ease-out both; }
 .tela .feixes > div { position: absolute; inset: 0; border-radius: 50%;
-        background: repeating-conic-gradient(from 0deg, rgba(169,211,232,.15) 0deg 7deg, rgba(169,211,232,0) 12deg 45deg);
+        background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.09) 0deg 7deg, rgba(255,255,255,0) 12deg 45deg);
         -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 58%);
         animation: gira ${CICLO}s linear infinite; will-change: transform; }
 @keyframes gira { from { transform: rotate(0deg); } to { transform: rotate(90deg); } }
 .tela.pista .brilho > div { animation: batida .5s ease-out infinite; }
-@keyframes batida { 0% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(.94); opacity: .7; } }
+@keyframes batida { 0% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(.94); opacity: .6; } }
 .tela.pista .logo img { animation: pulo .5s ease-out infinite; }
 /* only the logo on the dance floor, large */
 .tela.pista .tudo { padding-bottom: 60px; }
@@ -233,15 +247,17 @@ ${FONTES}
 function tela(t, logo = LOGO) {
   const longo = !t.lado && (t.titulo ?? '').length > 26;
   return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}${t.lado ? ' lado' : ''}">
-  <div class="mural"><div></div></div>
+  <div class="grao"></div>
   ${t.pista ? '<div class="feixes"><div></div></div>' : ''}
   <div class="brilho"><div></div></div>
-  <div class="poeira">${particulas(t.pista)}</div>
+  <div class="poeira">${poeira()}</div>
   <div class="tudo">
     <div class="logo"><img src="${logo}" alt=""></div>
     ${t.titulo ? `<h1>${titulo(t)}</h1>` : ''}
     ${t.nomes ? `<div class="nomes">${nomes(t)}</div>` : ''}
   </div>
+  <div class="luz"></div>
+  <div class="vinheta"></div>
 </section>`;
 }
 
@@ -267,8 +283,8 @@ function programa() {
   #ajuda { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82);
            color: #f5f5f7; font: 22px/1.5 Arial, sans-serif; cursor: pointer; z-index: 2; }
   #ajuda div { max-width: 820px; padding: 40px 48px; border: 1px solid #3a3a3c; border-radius: 22px; background: #111113; }
-  #ajuda h2 { margin: 0 0 12px; font-size: 34px; color: #a9d3e8; }
-  #ajuda b { color: #a9d3e8; }
+  #ajuda h2 { margin: 0 0 12px; font-size: 34px; color: #fff; }
+  #ajuda b { color: #fff; }
   #ajuda p.comecar { margin: 22px 0 0; font-size: 26px; font-weight: bold; }
   /* The class's transition: over everything, see-through where it was green. */
   #transicao { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; pointer-events: none; }
