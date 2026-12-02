@@ -52,8 +52,7 @@ const SEM_VIDEOS = process.argv.includes('--sem-videos');
 
 /**
  * The screens, in the order of the script. `momento` is the script's item,
- * shown faintly in a corner and in LEIA-ME so the technician can follow
- * along; `sobre` is the small blue line, `titulo` the big one (a list of
+ * listed in LEIA-ME so the technician can follow along (never on screen); `sobre` is the small blue line, `titulo` the big one (a list of
  * names is joined by a smaller "e"), `linha` the grey one below. `pista`
  * makes the dance-floor screen: the same look, to a beat.
  */
@@ -74,7 +73,7 @@ const TELAS = [
   { nome: 'Encerramento', momento: '11 · Encerramento', sobre: 'Encerramento', titulo: 'Obrigado!', linha: 'A Turma 32 agradece a presença de todos' },
   { nome: 'Descida da Escada', momento: '12 · Descida da escada', sobre: 'Agora é festa', titulo: 'Descida da Escada', linha: 'Turma 32' },
   { nome: 'Parabéns', momento: 'Fim da cerimônia', sobre: 'Colégio EME · 2026', titulo: 'Parabéns, Turma 32!', linha: '' },
-  { nome: 'Pista de Dança', momento: 'Pista de dança · deixar rodando', sobre: 'Pista liberada', titulo: 'Turma 32', linha: 'Formatura 2026 · Colégio EME', pista: true },
+  { nome: 'Pista de Dança', momento: 'Pista de dança · deixar rodando', pista: true },
 ];
 
 const LARGURA = 1920;
@@ -108,7 +107,7 @@ const FONTES = [
   .join('\n');
 
 const escapar = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const textoDoTitulo = (titulo) => (Array.isArray(titulo) ? titulo.join(' e ') : titulo);
+const textoDoTitulo = (titulo = '') => (Array.isArray(titulo) ? titulo.join(' e ') : titulo);
 
 /** A fixed "random", so every run draws the same particles. */
 function sorteio(semente) {
@@ -198,7 +197,6 @@ ${FONTES}
         animation: sobeEntra .8s cubic-bezier(.2,.75,.2,1) 1.6s both; }
 @keyframes sobeEntra { from { opacity: 0; transform: translate3d(0, 24px, 0); } to { opacity: 1; transform: none; } }
 @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
-.tela .momento { position: absolute; right: 44px; bottom: 30px; font-size: 20px; color: #6e6e73; opacity: .5; }
 
 /* dance floor: light beams turning behind the logo, everything to a 120 bpm beat */
 .tela .feixes { position: absolute; left: 50%; top: 330px; width: 2600px; height: 2600px; margin: -1300px 0 0 -1300px;
@@ -211,6 +209,11 @@ ${FONTES}
 .tela.pista .brilho > div { animation: batida .5s ease-out infinite; }
 @keyframes batida { 0% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(.94); opacity: .7; } }
 .tela.pista .logo img { animation: pulo .5s ease-out infinite; }
+/* only the logo on the dance floor, large */
+.tela.pista .tudo { padding-bottom: 60px; }
+.tela.pista .logo { margin: 0; }
+.tela.pista .logo img { height: 620px; }
+.tela.pista .feixes, .tela.pista .brilho { top: 510px; }
 @keyframes pulo { 0% { transform: scale(1.05); } 35% { transform: scale(1); } 100% { transform: scale(1); } }
 `;
 
@@ -225,10 +228,9 @@ function tela(t, logo = LOGO) {
   <div class="tudo">
     <div class="logo"><img src="${logo}" alt=""></div>
     ${t.sobre ? `<div class="sobre">${escapar(t.sobre)}</div>` : ''}
-    <h1>${titulo(t)}</h1>
+    ${t.titulo ? `<h1>${titulo(t)}</h1>` : ''}
     ${t.linha ? `<div class="linha">${escapar(t.linha)}</div>` : ''}
   </div>
-  <div class="momento">${escapar(t.momento)}</div>
 </section>`;
 }
 
