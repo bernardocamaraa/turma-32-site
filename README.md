@@ -571,3 +571,26 @@ escolhe quantos quer de cada modelo de adesivo para distribuir no baile.
   `src/lib/adesivos.ts`, e só aparece quando há preço.
 - Para ligar: rode `supabase/adesivos.sql` no SQL Editor (depois de
   `infancia.sql`) e publique a função com `supabase functions deploy adesivos`.
+
+## Telão da formatura
+
+`scripts/gerar-telao.mjs` gera as telas do telão da cerimônia, uma por
+momento do roteiro, no visual do site, e tudo o que vai no pendrive para a
+casa de festas, em vários formatos, porque não sabemos o que o técnico de
+lá usa:
+
+| Arquivo (em `telao/`) | O que é |
+| --- | --- |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. |
+| `Telão Turma 32.pptx` / `.pdf` | As mesmas telas para PowerPoint ou leitor de PDF. |
+| `telas/` | As telas em JPG 1920×1080, numeradas na ordem. |
+| `LEIA-ME.txt` | Instruções para o técnico e a ordem das telas. |
+| `Telao-Turma-32.zip` | Tudo junto, para descompactar no pendrive. |
+
+A lista das telas fica no topo do script. Para gerar de novo depois de mudar:
+
+```bash
+node scripts/gerar-telao.mjs
+```
+
+A pasta `telao/` não vai para o Git.
