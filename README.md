@@ -576,7 +576,8 @@ escolhe quantos quer de cada modelo de adesivo para distribuir no baile.
 
 `scripts/gerar-telao.mjs` gera as telas do telão da cerimônia, uma por
 momento do roteiro (mais o "Seja bem-vindo" da chegada e a da pista de
-dança), animadas no visual do site, e tudo o que vai no pendrive para a casa
+dança), animadas no estilo da vinheta da turma (preto e branco, granulado
+de filme, o 32 branco brilhando), e tudo o que vai no pendrive para a casa
 de festas, em vários formatos, porque não sabemos o que o técnico de lá usa.
 Cada tela tem o mínimo de texto: o momento em letra grande e, quando alguém
 fala, o nome em letra menor embaixo.
