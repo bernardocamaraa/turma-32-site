@@ -580,12 +580,27 @@ que entram: os números dos arquivos são a ordem) e tudo o que vai no pendrive
 para a casa de festas, em vários formatos, porque não sabemos o que o técnico
 de lá usa. A lista das telas (nome de cada uma e, para o técnico, quando
 entra) fica no topo do script. Para trocar um slide, substitua o arquivo com o
-mesmo número; para incluir ou tirar, mexa nos arquivos e na lista.
+mesmo número; para incluir ou tirar, mexa nos arquivos e na lista
+(`scripts/telao-lista.mjs`).
+
+Na descida da escada, a tela de cada formando (ou grupo) toca sozinha a
+música que ele escolheu em `/musica`, já do trecho escolhido, e a música
+abaixa e para ao passar de tela (tecla M para parar). As músicas ficam em
+`scripts/telao-musicas/` e vão dentro do programa; quem baixa é
+`scripts/baixar-musicas.mjs`, num computador que acesse o YouTube (precisa de
+`yt-dlp` e ffmpeg):
+
+```bash
+node scripts/baixar-musicas.mjs
+```
+
+O código e o minuto de cada música estão na lista; se alguém trocar a música
+no site, mude lá também e rode de novo.
 
 | Arquivo (em `telao/`) | O que é |
 | --- | --- |
-| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. Cada avanço passa pela vinheta da turma (`scripts/telao-transicao.webm`, com o fundo verde já recortado). Fontes, imagens e a vinheta vão dentro do arquivo. |
-| `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF. |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas trocam com um fade curto. Fontes, imagens e músicas vão dentro do arquivo. |
+| `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF (sem música). |
 | `telas/` | As telas paradas em JPG 1920×1080, numeradas na ordem. |
 | `videos/` | Só com `--videos`: cada tela em MP4 Full HD (~1 minuto, para deixar repetindo), com a mesma animação. |
 | `LEIA-ME.txt` | Instruções para o técnico e a ordem das telas. |
