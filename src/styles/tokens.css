@@ -64,6 +64,8 @@
   /* There's no monospace in this design any more: small data reads in the
      text face with tabular figures (set globally on body). */
   --font-mono: var(--font-core);
+  /* Handwriting for the album's captions (self-hosted, see pages/Album.tsx). */
+  --font-mao: "Caveat", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
 
   /* spacing */
   --space-0: 0;
