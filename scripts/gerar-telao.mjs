@@ -1,14 +1,13 @@
-// Generates the screens for the party's big screen (telão), one per moment of
-// the ceremony script (roteiro), animated in the look of the class's
-// transition (black and white, film grain, the 32 glowing white), and
-// everything that goes on the pen drive handed to the venue — in several formats, since we don't know
-// what their technician uses:
+// Generates the party's big screen (telão) from the slides the class made
+// (scripts/telao-telas/NN.webp, in order; screens can also be drawn, in the
+// look of the class's transition: black and white, film grain, the 32
+// glowing white), and everything that goes on the pen drive handed to the
+// venue — in several formats, since we don't know what their technician uses:
 //
 //   telao/ABRIR O TELÃO.html     the "program": opens with a double click,
 //                                goes full screen, next screen on a click,
-//                                space, arrow or a presentation clicker. The
-//                                screens are drawn live, animated; fonts and
-//                                images live inside the file, so it works
+//                                space, arrow or a presentation clicker. Fonts
+//                                and images live inside the file, so it works
 //                                alone and offline.
 //   telao/videos/NN - Nome.mp4   (with --videos) each screen as a ~1 minute
 //                                video, the same animation, for any TV or player
@@ -65,31 +64,53 @@ const COM_VIDEOS = process.argv.includes('--videos');
 const DE = process.argv.includes('--de') ? process.argv[process.argv.indexOf('--de') + 1] : null;
 
 /**
- * The screens, in the order of the script. `momento` is the script's item,
- * listed in LEIA-ME so the technician can follow along (never on screen).
- * `titulo` is the big line — what is happening, or who is being honored —
- * and `nomes` the smaller one below: who speaks. Nothing else goes on
- * screen. `lado` puts the logo beside the title; `pista` is the dance floor:
- * just the logo, large, to a beat.
+ * The screens, in the order they go on the night: the slides the class made,
+ * scripts/telao-telas/NN.webp (1920×1080), shown as they are. `nome` names
+ * the screen in the program and the technician's list; `momento` (optional)
+ * says when it goes, in LEIA-ME only (never on screen).
+ *
+ * A screen can also be drawn instead of an image, as the program did before
+ * the slides existed: `titulo` is the big line, `nomes` the smaller one
+ * below, `lado` puts the logo beside the title, `pista` is the dance floor.
  */
+const DESCIDA = 'Descida da escada';
 const TELAS = [
-  { nome: 'Seja Bem-vindo', momento: 'Antes de começar · chegada dos convidados', titulo: 'Seja bem-vindo', lado: true },
-  { nome: 'Abertura', momento: '1 · Abertura', titulo: 'Colação de Grau' },
-  { nome: 'Entrada dos Formandos', momento: '2 · Entrada dos formandos', titulo: 'Entrada dos Formandos' },
-  { nome: 'Entrada dos Professores', momento: '3 · Entrada dos professores', titulo: 'Entrada dos Professores' },
-  { nome: 'Homenagem aos Pais', momento: '4 · Homenagem aos pais', titulo: 'Homenagem aos Pais', nomes: ['Caio Bezerra'] },
-  { nome: 'Homenagem aos Mestres', momento: '5 · Homenagem aos mestres', titulo: 'Homenagem aos Mestres', nomes: ['Lívia Whitaker'] },
-  { nome: 'Homenagem às Professoras', momento: '5.1 · Homenagem à Prof.ª Flávia e à Prof.ª Lorena', titulo: 'Homenagem às Professoras Flávia e Lorena', nomes: ['Guilherme Warrak', 'João Pedro Jardim'] },
-  { nome: 'Homenagem aos Alunos', momento: '5.2 · Homenagem dos professores aos alunos', titulo: 'Homenagem aos Alunos', nomes: ['Prof.ª Flávia', 'Prof.ª Lorena'] },
-  { nome: 'Oradores', momento: '6 · Oradores', titulo: 'Oradores da Turma', nomes: ['Bernardo Câmara', 'Laura Viana'] },
-  { nome: 'Nossa Trajetória', momento: '7 · Vídeo (antes do vídeo)', titulo: 'Nossa Trajetória' },
-  { nome: 'Juramento', momento: '8 · Juramento', titulo: 'Juramento', nomes: ['Arthur Caetano'] },
-  { nome: 'Imposição de Grau', momento: '9 · Imposição de grau', titulo: 'Imposição de Grau' },
-  { nome: 'Entrega dos Diplomas', momento: '10 · Entrega simbólica dos diplomas', titulo: 'Entrega dos Diplomas' },
-  { nome: 'Encerramento', momento: '11 · Encerramento', titulo: 'Obrigado!' },
-  { nome: 'Descida da Escada', momento: '12 · Descida da escada', titulo: 'Descida da Escada' },
-  { nome: 'Parabéns', momento: 'Fim da cerimônia', titulo: 'Parabéns, Turma 32!' },
-  { nome: 'Pista de Dança', momento: 'Pista de dança · deixar rodando', pista: true },
+  { imagem: '01.webp', nome: 'Seja Bem-vindo', momento: 'Chegada dos convidados' },
+  { imagem: '02.webp', nome: 'Logo 32' },
+  { imagem: '03.webp', nome: 'Homenagem à Prof.ª Flávia', momento: 'Apresentado por Guilherme Warrak' },
+  { imagem: '04.webp', nome: 'Homenagem à Prof.ª Lorena', momento: 'Apresentado por João Pedro Jardim' },
+  { imagem: '05.webp', nome: 'Discurso do Orador' },
+  { imagem: '06.webp', nome: 'Discurso da Oradora' },
+  { imagem: '07.webp', nome: 'Logo 32' },
+  { imagem: '08.webp', nome: 'Juramento Final', momento: 'Proferido por Arthur Caetano' },
+  { imagem: '09.webp', nome: 'Anna Clara Ribeiro', momento: DESCIDA },
+  { imagem: '10.webp', nome: 'Arthur Caetano', momento: DESCIDA },
+  { imagem: '11.webp', nome: 'Bernardo Câmara e Lucas Varejão', momento: DESCIDA },
+  { imagem: '12.webp', nome: 'Bernardo Ignácio, Lorenzo Nunes e Lucas Loyola', momento: DESCIDA },
+  { imagem: '13.webp', nome: 'Queremos te Ver! (álbum de fotos)', momento: 'QR code do álbum colaborativo' },
+  { imagem: '14.webp', nome: 'Homenagem aos Pais', momento: 'Apresentado por Caio Bezerra' },
+  { imagem: '15.webp', nome: 'Homenagem aos Mestres', momento: 'Apresentado por Lívia Whitaker' },
+  { imagem: '16.webp', nome: 'Entrega dos Diplomas' },
+  { imagem: '17.webp', nome: 'Parabéns!' },
+  { imagem: '18.webp', nome: 'Logo 32' },
+  { imagem: '19.webp', nome: 'Caio Bezerra e João Pedro Jardim', momento: DESCIDA },
+  { imagem: '20.webp', nome: 'Enzo Louro e Arthur Oliveira', momento: DESCIDA },
+  { imagem: '21.webp', nome: 'Susana Liu', momento: DESCIDA },
+  { imagem: '22.webp', nome: 'Geovanna Russo', momento: DESCIDA },
+  { imagem: '23.webp', nome: 'Guilherme Warrak e Luíza Góes', momento: DESCIDA },
+  { imagem: '24.webp', nome: 'Isabella Guimarães e Laura Viana', momento: DESCIDA },
+  { imagem: '25.webp', nome: 'Isabella Monteiro e Anna Carolina Russo', momento: DESCIDA },
+  { imagem: '26.webp', nome: 'Laís Boldrim', momento: DESCIDA },
+  { imagem: '27.webp', nome: 'Lívia Whitaker', momento: DESCIDA },
+  { imagem: '28.webp', nome: 'Maian Costa', momento: DESCIDA },
+  { imagem: '29.webp', nome: 'Maria Clara Bispo', momento: DESCIDA },
+  { imagem: '30.webp', nome: 'Maria Eduarda Barroso', momento: DESCIDA },
+  { imagem: '31.webp', nome: 'Maria Luiza Pires', momento: DESCIDA },
+  { imagem: '32.webp', nome: 'Matheus Veiga', momento: DESCIDA },
+  { imagem: '33.webp', nome: 'Pietra Machado e Carolina Warrak', momento: DESCIDA },
+  { imagem: '34.webp', nome: 'Sophia Afonso', momento: DESCIDA },
+  { imagem: '35.webp', nome: 'Suellen Bazillio', momento: DESCIDA },
+  { imagem: '36.webp', nome: 'Logo 32', momento: 'Pista de dança · deixar rodando' },
 ];
 
 const LARGURA = 1920;
@@ -261,12 +282,28 @@ ${FONTES}
 .tela.pista .logo .img32 { height: 620px; }
 .tela.pista .feixes, .tela.pista .brilho { top: 510px; }
 @keyframes pulo { 0% { transform: scale(1.05); } 35% { transform: scale(1); } 100% { transform: scale(1); } }
+
+/* a slide the class made: the image, full screen, coming in softly; texts
+   added in the editor go on top of it */
+.tela.imagem { background: #000; }
+.tela.imagem .arte { position: absolute; inset: 0; background: center/cover no-repeat;
+        animation: arteEntra 1.6s cubic-bezier(.2,.75,.2,1) both; pointer-events: none; }
+@keyframes arteEntra { from { opacity: 0; transform: scale(1.035); } to { opacity: 1; transform: none; } }
 `;
+
+/** A slide's image, inside the file like everything else. */
+const arte = (arquivo) => `data:image/webp;base64,${base64(join(raiz, 'scripts', 'telao-telas', arquivo))}`;
 
 /** One screen's markup. Each piece (logo, title, names) can be moved in the editor. */
 function tela(t) {
+  if (t.imagem) {
+    return `<section class="tela imagem" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento ?? '')}">
+  <div class="arte" style="background-image:url(${arte(t.imagem)})"></div>
+  <div class="tudo"></div>
+</section>`;
+  }
   const longo = !t.lado && (t.titulo ?? '').length > 26;
-  return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}${t.lado ? ' lado' : ''}" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento)}">
+  return `<section class="tela${longo ? ' longo' : ''}${t.pista ? ' pista' : ''}${t.lado ? ' lado' : ''}" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento ?? '')}">
   <div class="grao"></div>
   ${t.pista ? '<div class="feixes"><div></div></div>' : ''}
   <div class="brilho"><div></div></div>
@@ -608,7 +645,7 @@ ${TELAS.map(tela).join('\n')}
 <video id="transicao" muted playsinline preload="auto"></video>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32</h2>
-  São <span id="quantas"></span> telas, na ordem do roteiro da cerimônia.<br>
+  São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
   <b>Tela preta:</b> tecla B (aperte de novo para voltar)<br>
@@ -753,13 +790,13 @@ const limparNome = (nome) => nome.replace(/[\\/:*?"<>|]/g, '').trim() || 'Tela';
 const numerado = (i, extensao) => `${String(i + 1).padStart(2, '0')} - ${limparNome(LISTA[i].nome)}.${extensao}`;
 
 function leiaMe() {
-  const linhas = LISTA.map((t, i) => `  ${String(i + 1).padStart(2, ' ')}. ${t.nome.padEnd(28)}${t.momento ? ` roteiro: ${t.momento}` : ''}`);
+  const linhas = LISTA.map((t, i) => `  ${String(i + 1).padStart(2, ' ')}. ${t.momento ? `${t.nome.padEnd(48)}${t.momento}` : t.nome}`);
   return `TELÃO DA FORMATURA · TURMA 32 · COLÉGIO EME
 ============================================
 
-Aqui estão as ${LISTA.length} telas da cerimônia, animadas, na ordem do roteiro.
-É uma tela por momento, sem som: a música e o vídeo da trajetória não estão
-aqui (o vídeo vem em outro pendrive).
+Aqui estão as ${LISTA.length} telas da formatura, na ordem em que entram.
+As telas não têm som: a música e o vídeo da trajetória não estão aqui
+(o vídeo vem em outro pendrive).
 
 Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
 
@@ -786,11 +823,11 @@ ${COM_VIDEOS ? 5 : 4}) Pasta "telas"        — as telas paradas em JPG (1920×1
 ORDEM DAS TELAS
 ${linhas.join('\n')}
 
-A tela 1 fica rodando enquanto os convidados chegam, e a última
-("Pista de Dança") fica rodando quando a pista abre, depois da cerimônia.
+A tela 1 fica parada enquanto os convidados chegam, e a última
+(o logo 32) fica parada quando a pista abre.
 
-Na tela "Nossa Trajetória" o mestre de cerimônia chama o vídeo: passem o
-vídeo do outro pendrive e depois voltem para a tela seguinte (Juramento).
+Na descida da escada, cada formando (ou grupo) tem a sua tela: passem
+para a próxima quando a música de cada um começar.
 `;
 }
 
