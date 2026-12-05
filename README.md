@@ -575,7 +575,7 @@ escolhe quantos quer de cada modelo de adesivo para distribuir no baile.
 ## Telão da formatura
 
 `scripts/gerar-telao.mjs` monta o telão da cerimônia com os slides que a
-turma fez (`scripts/telao-telas/01.webp` … `36.webp`, 1920×1080, na ordem em
+turma fez (`scripts/telao-telas/01.webp` … `37.webp`, 1920×1080, na ordem em
 que entram: os números dos arquivos são a ordem) e tudo o que vai no pendrive
 para a casa de festas, em vários formatos, porque não sabemos o que o técnico
 de lá usa. A lista das telas (nome de cada uma e, para o técnico, quando
