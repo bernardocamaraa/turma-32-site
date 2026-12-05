@@ -26,11 +26,10 @@
 // seconds), then a loop whose every animation divides CICLO seconds, so the
 // video can repeat the loop with no visible seam.
 //
-// Going forward in the program plays the class's own transition between
-// screens (the 32 slams in, then a brush stroke uncovers the next screen):
-// scripts/telao-transicao.webm, made from the green-screen video with
-//   ffmpeg -i transicao-verde.mp4 -vf "chromakey=0x00FF00:0.22:0.06,despill=type=green,format=yuva420p" \
-//     -c:v libvpx-vp9 -b:v 0 -crf 30 -row-mt 1 -auto-alt-ref 0 -an scripts/telao-transicao.webm
+// Screens change with a short fade. On a graduate's screen the program
+// plays their song (scripts/telao-musicas, see baixar-musicas.mjs), from
+// where they chose; leaving the screen fades it out. The songs live inside
+// the program too; the PowerPoint, PDF, stills and videos have no sound.
 //
 // The program has an editor (Shift+E): texts, positions, sizes, colors and
 // the screens themselves can be changed right there, and "Salvar" downloads
@@ -63,56 +62,8 @@ const saida = join(raiz, 'telao');
 const COM_VIDEOS = process.argv.includes('--videos');
 const DE = process.argv.includes('--de') ? process.argv[process.argv.indexOf('--de') + 1] : null;
 
-/**
- * The screens, in the order they go on the night: the slides the class made,
- * scripts/telao-telas/NN.webp (1920×1080), shown as they are. `nome` names
- * the screen in the program and the technician's list; `momento` (optional)
- * says when it goes, in LEIA-ME only (never on screen).
- *
- * A screen can also be drawn instead of an image, as the program did before
- * the slides existed: `titulo` is the big line, `nomes` the smaller one
- * below, `lado` puts the logo beside the title, `pista` is the dance floor.
- */
-const DESCIDA = 'Descida da escada';
-const TELAS = [
-  { imagem: '01.webp', nome: 'Seja Bem-vindo', momento: 'Chegada dos convidados' },
-  { imagem: '02.webp', nome: 'Logo 32' },
-  { imagem: '03.webp', nome: 'Homenagem à Prof.ª Flávia', momento: 'Apresentado por Guilherme Warrak' },
-  { imagem: '04.webp', nome: 'Homenagem à Prof.ª Lorena', momento: 'Apresentado por João Pedro Jardim' },
-  { imagem: '05.webp', nome: 'Discurso do Orador' },
-  { imagem: '06.webp', nome: 'Discurso da Oradora' },
-  { imagem: '07.webp', nome: 'Logo 32' },
-  { imagem: '08.webp', nome: 'Juramento Final', momento: 'Proferido por Arthur Caetano' },
-  { imagem: '09.webp', nome: 'Anna Clara Ribeiro', momento: DESCIDA },
-  { imagem: '10.webp', nome: 'Arthur Caetano', momento: DESCIDA },
-  { imagem: '11.webp', nome: 'Bernardo Câmara e Lucas Varejão', momento: DESCIDA },
-  { imagem: '12.webp', nome: 'Bernardo Ignácio, Lorenzo Nunes e Lucas Loyola', momento: DESCIDA },
-  { imagem: '13.webp', nome: 'Queremos te Ver! (álbum de fotos)', momento: 'QR code do álbum colaborativo' },
-  { imagem: '14.webp', nome: 'Homenagem aos Pais', momento: 'Apresentado por Caio Bezerra' },
-  { imagem: '15.webp', nome: 'Homenagem aos Mestres', momento: 'Apresentado por Lívia Whitaker' },
-  { imagem: '16.webp', nome: 'Entrega dos Diplomas' },
-  { imagem: '17.webp', nome: 'Parabéns!' },
-  { imagem: '18.webp', nome: 'Logo 32' },
-  { imagem: '19.webp', nome: 'Caio Bezerra e João Pedro Jardim', momento: DESCIDA },
-  { imagem: '20.webp', nome: 'Enzo Louro e Arthur Oliveira', momento: DESCIDA },
-  { imagem: '21.webp', nome: 'Susana Liu', momento: DESCIDA },
-  { imagem: '22.webp', nome: 'Geovanna Russo', momento: DESCIDA },
-  { imagem: '23.webp', nome: 'Guilherme Warrak e Luíza Góes', momento: DESCIDA },
-  { imagem: '24.webp', nome: 'Isabella Guimarães e Laura Viana', momento: DESCIDA },
-  { imagem: '25.webp', nome: 'Isabella Monteiro e Anna Carolina Russo', momento: DESCIDA },
-  { imagem: '26.webp', nome: 'Laís Boldrim', momento: DESCIDA },
-  { imagem: '27.webp', nome: 'Lívia Whitaker', momento: DESCIDA },
-  { imagem: '28.webp', nome: 'Maian Costa', momento: DESCIDA },
-  { imagem: '29.webp', nome: 'Maria Clara Bispo', momento: DESCIDA },
-  { imagem: '30.webp', nome: 'Maria Clara França', momento: DESCIDA },
-  { imagem: '31.webp', nome: 'Maria Eduarda Barroso', momento: DESCIDA },
-  { imagem: '32.webp', nome: 'Maria Luiza Pires', momento: DESCIDA },
-  { imagem: '33.webp', nome: 'Matheus Veiga', momento: DESCIDA },
-  { imagem: '34.webp', nome: 'Pietra Machado e Carolina Warrak', momento: DESCIDA },
-  { imagem: '35.webp', nome: 'Sophia Afonso', momento: DESCIDA },
-  { imagem: '36.webp', nome: 'Suellen Bazillio', momento: DESCIDA },
-  { imagem: '37.webp', nome: 'Logo 32', momento: 'Pista de dança · deixar rodando' },
-];
+/** The screens, in order (scripts/telao-lista.mjs). */
+import { TELAS, arquivoDaMusica } from './telao-lista.mjs';
 
 const LARGURA = 1920;
 const ALTURA = 1080;
@@ -190,8 +141,25 @@ const titulo = (t) => t.titulo.split(' ').map((p, i) => `<span class="w" style="
 /** "A e B", the "e" lighter. */
 const nomes = (t) => t.nomes.map(escapar).join(' <span class="e">e</span> ');
 
-/** The class's transition between screens, inside the program. */
-const TRANSICAO = base64(join(raiz, 'scripts', 'telao-transicao.webm'));
+/** The songs the screens play, inside the file: one <audio> each, by key. */
+const chaveDaMusica = ([codigo, inicio]) => `${codigo}-${inicio}`;
+const FALTAM_MUSICAS = [];
+function musicas() {
+  const feitas = new Set();
+  return TELAS.filter((t) => t.musica)
+    .map((t) => {
+      const chave = chaveDaMusica(t.musica);
+      if (feitas.has(chave)) return '';
+      feitas.add(chave);
+      const arquivo = arquivoDaMusica(t.musica);
+      if (!existsSync(arquivo)) {
+        FALTAM_MUSICAS.push(t.nome);
+        return '';
+      }
+      return `<audio id="m-${chave}" preload="auto" src="data:audio/mpeg;base64,${base64(arquivo)}"></audio>`;
+    })
+    .join('\n');
+}
 
 /** CSS shared by every screen (the program and the capture page). */
 const ESTILO = `
@@ -298,7 +266,8 @@ const arte = (arquivo) => `data:image/webp;base64,${base64(join(raiz, 'scripts',
 /** One screen's markup. Each piece (logo, title, names) can be moved in the editor. */
 function tela(t) {
   if (t.imagem) {
-    return `<section class="tela imagem" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento ?? '')}">
+    const musica = t.musica ? ` data-musica="${chaveDaMusica(t.musica)}"` : '';
+    return `<section class="tela imagem" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento ?? '')}"${musica}>
   <div class="arte" style="background-image:url(${arte(t.imagem)})"></div>
   <div class="tudo"></div>
 </section>`;
@@ -471,8 +440,7 @@ function salvar() {
   copia.querySelectorAll('#palco .tela').forEach((t) => t.classList.remove('ativa', 'visivel', 'sem-fade'));
   copia.querySelectorAll('.selecionada').forEach((p) => p.classList.remove('selecionada'));
   copia.querySelectorAll('[contenteditable]').forEach((p) => p.removeAttribute('contenteditable'));
-  copia.querySelector('#transicao').removeAttribute('src');
-  copia.querySelector('#transicao').removeAttribute('style');
+  copia.querySelectorAll('#musicas audio').forEach((a) => a.removeAttribute('style'));
   copia.querySelector('#palco').removeAttribute('style');
   copia.querySelector('#ajuda').removeAttribute('style');
   copia.querySelector('title').textContent = 'Telão · Turma 32';
@@ -547,10 +515,12 @@ function alternarEdicao() {
     if (!editor.barra) montarBarra();
     editor.barra.style.display = 'flex';
     barraAtualizar();
+    trocarMusica();
   } else {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     selecionar(null);
     if (editor.barra) editor.barra.style.display = 'none';
+    comecou = true;
     // Start the screen over, so its entrance plays as it will on the night.
     const n = atual;
     atual = -1;
@@ -635,21 +605,22 @@ function programa() {
   #ajuda h2 { margin: 0 0 12px; font-size: 34px; color: #fff; }
   #ajuda b { color: #fff; }
   #ajuda p.comecar { margin: 22px 0 0; font-size: 26px; font-weight: bold; }
-  /* The class's transition: over everything, see-through where it was green. */
-  #transicao { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none; pointer-events: none; }
   #palco .tela.sem-fade { transition: none; }
   ${EDITOR_CSS}
 </style></head><body>
 <div id="palco">
 ${TELAS.map(tela).join('\n')}
 </div>
-<video id="transicao" muted playsinline preload="auto"></video>
+<div id="musicas">
+${musicas()}
+</div>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32</h2>
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
   <b>Tela preta:</b> tecla B (aperte de novo para voltar)<br>
+  <b>Música:</b> toca sozinha na tela de cada formando · tecla M para parar (e de novo para voltar)<br>
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
   <b>Editar as telas:</b> Shift + E
@@ -683,44 +654,51 @@ function encaixar() {
 addEventListener('resize', encaixar);
 encaixar();
 
-// The transition, from the bytes inside this file.
-const transicao = document.getElementById('transicao');
-let comTransicao = false;
-try {
-  const bytes = Uint8Array.from(atob('${TRANSICAO}'), (c) => c.charCodeAt(0));
-  transicao.src = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }));
-  transicao.addEventListener('canplaythrough', () => { comTransicao = true; }, { once: true });
-  transicao.addEventListener('error', () => { comTransicao = false; });
-  transicao.load();
-} catch (e) {}
-/** When the next screen goes in behind it: just before the brush stroke starts uncovering it. */
-const TROCA = 1.4;
-let emTransicao = false;
-
-/** Next screen, through the transition (or a fade, where the video can't play). */
+/** Next screen. */
 function avancar() {
-  if (emTransicao) return; // a second press mid-transition would skip a screen
-  const n = atual + 1;
-  if (n >= telas.length) return mostrar(n);
-  if (!comTransicao || document.body.classList.contains('preto')) return mostrar(n);
-  emTransicao = true;
-  let trocou = false;
-  const trocar = () => { if (!trocou) { trocou = true; mostrar(n, true); } };
-  const fim = () => {
-    trocar();
-    transicao.style.display = 'none';
-    emTransicao = false;
-  };
-  const vigia = () => {
-    if (!emTransicao) return;
-    if (transicao.currentTime >= TROCA) trocar();
-    requestAnimationFrame(vigia);
-  };
-  transicao.onended = fim;
-  transicao.currentTime = 0;
-  transicao.style.display = 'block';
-  transicao.play().then(() => requestAnimationFrame(vigia)).catch(() => { comTransicao = false; fim(); });
-  setTimeout(() => { if (emTransicao) fim(); }, 4000); // never stuck
+  mostrar(atual + 1);
+}
+
+// The songs: each graduate's screen plays theirs (an <audio> in #musicas,
+// named by the screen's data-musica) from the start; leaving it fades the
+// song out. M stops and brings the music back; editing keeps it quiet.
+let mudo = false;
+/** Music waits for the first click (browsers only play sound after one). */
+let comecou = false;
+let tocando = null;
+const SUMIR = 1.5;
+function audioDe(tela) {
+  const chave = tela && tela.dataset.musica;
+  return chave ? document.getElementById('m-' + chave) : null;
+}
+function sumir(a) {
+  clearInterval(a.sumindo);
+  if (a.paused) return;
+  const comeco = Date.now();
+  const volume = a.volume;
+  a.sumindo = setInterval(() => {
+    const f = Math.min(1, (Date.now() - comeco) / (SUMIR * 1000));
+    a.volume = volume * (1 - f);
+    if (f === 1) {
+      clearInterval(a.sumindo);
+      a.pause();
+      a.currentTime = 0;
+    }
+  }, 40);
+}
+function tocar(a) {
+  clearInterval(a.sumindo);
+  a.volume = 1;
+  a.currentTime = 0;
+  const p = a.play();
+  if (p) p.catch(() => {});
+}
+/** The music for the screen now showing (a duplicated screen keeps it going). */
+function trocarMusica() {
+  const nova = mudo || editando || !comecou ? null : audioDe(telas[atual]);
+  if (tocando && tocando !== nova) sumir(tocando);
+  if (nova && nova !== tocando) tocar(nova);
+  tocando = nova;
 }
 
 function mostrar(n, semFade) {
@@ -742,6 +720,7 @@ function mostrar(n, semFade) {
   void tela.offsetWidth;
   tela.classList.add('visivel');
   document.title = (n + 1) + '/' + telas.length + ' · ' + (tela.dataset.nome || '') + ' · Telão Turma 32';
+  trocarMusica();
   if (editando) { selecionar(null); barraAtualizar(); }
 }
 
@@ -755,6 +734,8 @@ function comecar() {
   if (ajuda.style.display === 'none') return false;
   ajuda.style.display = 'none';
   telaCheia();
+  comecou = true;
+  trocarMusica();
   return true;
 }
 ${EDITOR_JS}
@@ -778,6 +759,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'End') { e.preventDefault(); mostrar(telas.length - 1); }
   else if (k === 'b' || k === 'B' || k === '.') { e.preventDefault(); document.body.classList.toggle('preto'); }
   else if (k === 'f' || k === 'F' || k === 'F5') { e.preventDefault(); telaCheia(); }
+  else if (k === 'm' || k === 'M') { e.preventDefault(); mudo = !mudo; trocarMusica(); }
 });
 mostrar(0);
 </script>
@@ -807,11 +789,14 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
      Próxima tela ...... clique, espaço, Enter, seta → ou o passador de slides
      Voltar ............ seta ←  (ou botão direito do mouse)
      Tela preta ........ tecla B (aperte de novo para voltar)
+     Parar a música .... tecla M (aperte de novo para voltar)
      Primeira tela ..... Home       Última tela ... End
      Ir para uma tela .. digite o número e Enter (ex.: 1 1 Enter = tela 11)
      Ajuda ............. H          Sair da tela cheia ... Esc
-   Para a frente, cada troca passa pela vinheta da turma (uns 2 segundos);
-   espere ela acabar antes de apertar de novo. Voltar e pular são diretos.
+   MÚSICAS: na descida da escada, a tela de cada formando (ou grupo) toca
+   sozinha a música que ele escolheu, já no trecho certo; ao passar para a
+   próxima tela, a música abaixa e para. Deixem o som do computador ligado
+   na mesa de som. As músicas só estão neste arquivo.
    Na última tela ele fica parado: não fecha nem volta sozinho.
 
 ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
@@ -827,8 +812,9 @@ ${linhas.join('\n')}
 A tela 1 fica parada enquanto os convidados chegam, e a última
 (o logo 32) fica parada quando a pista abre.
 
-Na descida da escada, cada formando (ou grupo) tem a sua tela: passem
-para a próxima quando a música de cada um começar.
+Na descida da escada, cada formando (ou grupo) tem a sua tela, e a música
+dele começa junto com ela: passem para a próxima tela quando for a vez do
+próximo descer.
 `;
 }
 
@@ -843,6 +829,9 @@ async function congelar(pagina, segundos) {
 }
 
 const programaHtml = DE ? readFileSync(DE, 'utf8') : programa();
+if (FALTAM_MUSICAS.length) {
+  console.warn(`⚠ Sem música (rode node scripts/baixar-musicas.mjs): ${FALTAM_MUSICAS.join(', ')}`);
+}
 
 rmSync(saida, { recursive: true, force: true });
 mkdirSync(join(saida, 'telas'), { recursive: true });
@@ -856,7 +845,8 @@ const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executable
 const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA } });
 await pagina.goto(pathToFileURL(join(saida, 'ABRIR O TELÃO.html')).href, { waitUntil: 'load' });
 await pagina.evaluate(() => document.fonts.ready);
-await pagina.addStyleTag({ content: '#ajuda, #transicao, #editor { display: none !important; }' });
+await pagina.addStyleTag({ content: '#ajuda, #editor { display: none !important; }' });
+await pagina.evaluate(() => { mudo = true; });
 LISTA = await pagina.evaluate(() => telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '' })));
 
 const imagens = [];
