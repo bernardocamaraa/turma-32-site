@@ -574,26 +574,26 @@ escolhe quantos quer de cada modelo de adesivo para distribuir no baile.
 
 ## Telão da formatura
 
-`scripts/gerar-telao.mjs` gera as telas do telão da cerimônia, uma por
-momento do roteiro (mais o "Seja bem-vindo" da chegada e a da pista de
-dança), animadas no estilo da vinheta da turma (preto e branco, granulado
-de filme, o 32 branco brilhando), e tudo o que vai no pendrive para a casa
-de festas, em vários formatos, porque não sabemos o que o técnico de lá usa.
-Cada tela tem o mínimo de texto: o momento em letra grande e, quando alguém
-fala, o nome em letra menor embaixo.
+`scripts/gerar-telao.mjs` monta o telão da cerimônia com os slides que a
+turma fez (`scripts/telao-telas/01.webp` … `36.webp`, 1920×1080, na ordem em
+que entram: os números dos arquivos são a ordem) e tudo o que vai no pendrive
+para a casa de festas, em vários formatos, porque não sabemos o que o técnico
+de lá usa. A lista das telas (nome de cada uma e, para o técnico, quando
+entra) fica no topo do script. Para trocar um slide, substitua o arquivo com o
+mesmo número; para incluir ou tirar, mexa nos arquivos e na lista.
 
 | Arquivo (em `telao/`) | O que é |
 | --- | --- |
-| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas são desenhadas ao vivo, animadas, e cada avanço passa pela vinheta da turma (`scripts/telao-transicao.webm`, com o fundo verde já recortado). Fontes, imagens e a vinheta vão dentro do arquivo. |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. Cada avanço passa pela vinheta da turma (`scripts/telao-transicao.webm`, com o fundo verde já recortado). Fontes, imagens e a vinheta vão dentro do arquivo. |
 | `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF. |
 | `telas/` | As telas paradas em JPG 1920×1080, numeradas na ordem. |
 | `videos/` | Só com `--videos`: cada tela em MP4 Full HD (~1 minuto, para deixar repetindo), com a mesma animação. |
 | `LEIA-ME.txt` | Instruções para o técnico e a ordem das telas. |
 | `Telao-Turma-32.zip` | Tudo junto, para descompactar no pendrive. |
 
-O programa tem um editor (Shift+E): dá para mudar os textos, arrastar e
-redimensionar o logo e os textos, mudar cores, criar textos e telas, apagar e
-reordenar. "Salvar" baixa o novo `ABRIR O TELÃO.html`, que vai para o
+O programa tem um editor (Shift+E): dá para pôr textos por cima dos slides
+(arrastar, redimensionar, mudar a cor), duplicar, apagar e reordenar telas. Os
+slides em si não mudam lá: para isso, troque a imagem e gere de novo. "Salvar" baixa o novo `ABRIR O TELÃO.html`, que vai para o
 pendrive no lugar do antigo. As telas paradas, o PDF, o PowerPoint e os
 vídeos saem do próprio programa, então dá para gerá-los a partir do arquivo
 editado:
@@ -602,8 +602,8 @@ editado:
 node scripts/gerar-telao.mjs --de "caminho/ABRIR O TELÃO.html"
 ```
 
-A lista inicial das telas fica no topo do script. Para gerar de novo depois de mudar
-(segundos; precisa de Playwright, ffmpeg e da fonte Inter Display instalada):
+Para gerar de novo depois de mudar (segundos; precisa de Playwright, ffmpeg e
+da fonte Inter Display instalada):
 
 ```bash
 node scripts/gerar-telao.mjs
