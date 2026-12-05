@@ -104,13 +104,14 @@ const TELAS = [
   { imagem: '27.webp', nome: 'Lívia Whitaker', momento: DESCIDA },
   { imagem: '28.webp', nome: 'Maian Costa', momento: DESCIDA },
   { imagem: '29.webp', nome: 'Maria Clara Bispo', momento: DESCIDA },
-  { imagem: '30.webp', nome: 'Maria Eduarda Barroso', momento: DESCIDA },
-  { imagem: '31.webp', nome: 'Maria Luiza Pires', momento: DESCIDA },
-  { imagem: '32.webp', nome: 'Matheus Veiga', momento: DESCIDA },
-  { imagem: '33.webp', nome: 'Pietra Machado e Carolina Warrak', momento: DESCIDA },
-  { imagem: '34.webp', nome: 'Sophia Afonso', momento: DESCIDA },
-  { imagem: '35.webp', nome: 'Suellen Bazillio', momento: DESCIDA },
-  { imagem: '36.webp', nome: 'Logo 32', momento: 'Pista de dança · deixar rodando' },
+  { imagem: '30.webp', nome: 'Maria Clara França', momento: DESCIDA },
+  { imagem: '31.webp', nome: 'Maria Eduarda Barroso', momento: DESCIDA },
+  { imagem: '32.webp', nome: 'Maria Luiza Pires', momento: DESCIDA },
+  { imagem: '33.webp', nome: 'Matheus Veiga', momento: DESCIDA },
+  { imagem: '34.webp', nome: 'Pietra Machado e Carolina Warrak', momento: DESCIDA },
+  { imagem: '35.webp', nome: 'Sophia Afonso', momento: DESCIDA },
+  { imagem: '36.webp', nome: 'Suellen Bazillio', momento: DESCIDA },
+  { imagem: '37.webp', nome: 'Logo 32', momento: 'Pista de dança · deixar rodando' },
 ];
 
 const LARGURA = 1920;
