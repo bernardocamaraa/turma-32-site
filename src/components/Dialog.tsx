@@ -43,6 +43,11 @@ export function Dialog({
         style={{
           width,
           maxWidth: '100%',
+          // Tall content (a row of photo previews) scrolls inside the card
+          // instead of pushing the buttons off a short phone screen.
+          maxHeight: '100%',
+          display: 'flex',
+          flexDirection: 'column',
           background: 'var(--ink-850)',
           border: '2px solid var(--chalk-050)',
           borderRadius: 'var(--radius-sm)',
@@ -88,6 +93,9 @@ export function Dialog({
         </div>
         <div
           style={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflowY: 'auto',
             padding: 'var(--space-5) var(--space-6)',
             fontFamily: 'var(--font-core)',
             fontSize: 'var(--fs-body)',
@@ -100,6 +108,7 @@ export function Dialog({
         {footer ? (
           <div
             style={{
+              flex: '0 0 auto',
               display: 'flex',
               justifyContent: 'flex-end',
               gap: 'var(--space-4)',

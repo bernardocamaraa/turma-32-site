@@ -1,10 +1,15 @@
-import { Camera, ChevronDown, MapPin, X, type LucideProps } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ImagePlus, MapPin, RotateCcw, X, type LucideProps } from 'lucide-react';
 
 const ICONS = {
   'map-pin': MapPin,
   camera: Camera,
   x: X,
   'chevron-down': ChevronDown,
+  'chevron-left': ChevronLeft,
+  'chevron-right': ChevronRight,
+  check: Check,
+  'image-plus': ImagePlus,
+  retry: RotateCcw,
 } as const;
 
 export type IconName = keyof typeof ICONS;
