@@ -117,7 +117,7 @@ export function AlbumViewer({ fotos, indice, onIr, onFechar }: { fotos: Foto[]; 
       </div>
 
       <div style={{ padding: 'var(--space-4) var(--space-6) max(20px, env(safe-area-inset-bottom))', textAlign: 'center', minHeight: 72 }}>
-        {foto.legenda ? <p style={{ margin: 0, fontSize: 'var(--fs-body)', lineHeight: 'var(--lh-normal)', color: 'var(--text-primary)' }}>{foto.legenda}</p> : null}
+        {foto.legenda ? <p style={{ margin: 0, fontFamily: 'var(--font-mao)', fontWeight: 600, fontSize: 30, lineHeight: 1.1, color: 'var(--chalk-050)' }}>{foto.legenda}</p> : null}
         <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--text-faint)' }}>Enviada {horaDaFoto(foto.criado_em)}</span>
       </div>
     </div>,
