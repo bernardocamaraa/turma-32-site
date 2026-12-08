@@ -645,10 +645,9 @@ ${videos()}
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
-  <b>Música:</b> toca sozinha na tela de cada formando<br>
-  <b>Pausar a música:</b> tecla M, B ou o botão de pausa do passador · fica em silêncio até a próxima tela, que toca a dela (aperte de novo para voltar)<br>
-  <b>Vídeo:</b> toca sozinho, com som, na tela dele (a pausa também tira o som)<br>
-  <b>Tela preta:</b> Shift + B (aperte de novo para voltar)<br>
+  <b>Música:</b> toca sozinha na tela de cada formando. Na tela de um formando, o primeiro → só para a música (a tela fica, em silêncio); o segundo → passa para a próxima, que toca a dela<br>
+  <b>Vídeo:</b> toca sozinho, com som, na tela dele<br>
+  <b>Tela preta:</b> tecla B (aperte de novo para voltar) · <b>Música de volta:</b> tecla M<br>
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
   <b>Editar as telas:</b> Shift + E
@@ -683,17 +682,27 @@ function encaixar() {
 addEventListener('resize', encaixar);
 encaixar();
 
-/** Next screen. */
+/**
+ * Next (click, arrow, space, the clicker). On a graduate's screen whose song
+ * is playing, the first "next" only stops the song, the screen staying, so
+ * there's silence for the presenter to read; the next one goes on, and the
+ * new screen plays its own song.
+ */
 function avancar() {
+  if (tocando && !tocando.paused && silenciada !== telas[atual]) {
+    silenciada = telas[atual];
+    trocarMusica();
+    return;
+  }
   mostrar(atual + 1);
 }
 
 // The songs: each graduate's screen plays theirs (an <audio> in #musicas,
 // named by the screen's data-musica) from the start; leaving it fades the
-// song out. Pause (M, B, the clicker's pause button) stops the song of the
-// screen showing, so there's silence until the next screen, whose song
-// plays as usual; pressing it again brings the song back from its start.
-// Editing keeps everything quiet.
+// song out. "Next" stops a playing song before it moves on (see avancar),
+// so there's silence until the next screen, whose song plays as usual; M
+// does the same, and brings the song back if pressed again. Editing keeps
+// everything quiet.
 /** The screen whose sound was stopped (only that one: the next plays). */
 let silenciada = null;
 /** Music waits for the first click (browsers only play sound after one). */
@@ -836,10 +845,10 @@ document.addEventListener('keydown', (e) => {
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); mostrar(atual - 1); }
   else if (k === 'Home') { e.preventDefault(); mostrar(0); }
   else if (k === 'End') { e.preventDefault(); mostrar(telas.length - 1); }
-  else if (k === 'B' && e.shiftKey) { e.preventDefault(); document.body.classList.toggle('preto'); }
+  else if (k === 'b' || k === 'B' || k === '.') { e.preventDefault(); document.body.classList.toggle('preto'); }
   else if (k === 'f' || k === 'F' || k === 'F5') { e.preventDefault(); telaCheia(); }
-  // Pause: silence until the next screen (a clicker's pause/blank button sends B or .).
-  else if (['m', 'M', 'b', 'B', '.', 's', 'S', 'Pause', 'MediaPlayPause', 'MediaStop'].includes(k)) {
+  // Stop this screen's song (or its video's sound), or bring it back.
+  else if (['m', 'M', 'Pause', 'MediaPlayPause', 'MediaStop'].includes(k)) {
     e.preventDefault();
     silenciada = silenciada === telas[atual] ? null : telas[atual];
     trocarMusica();
@@ -887,9 +896,7 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    precisar de internet. Clique uma vez e ele fica em tela cheia.
      Próxima tela ...... clique, espaço, Enter, seta → ou o passador de slides
      Voltar ............ seta ←  (ou botão direito do mouse)
-     Pausar a música ... tecla M, B ou o botão de pausa do passador
-                         (aperte de novo para a música voltar)
-     Tela preta ........ Shift + B (aperte de novo para voltar)
+     Tela preta ........ tecla B (aperte de novo para voltar)
      Primeira tela ..... Home       Última tela ... End
      Ir para uma tela .. digite o número e Enter (ex.: 1 1 Enter = tela 11)
      Ajuda ............. H          Sair da tela cheia ... Esc
@@ -897,10 +904,11 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    sozinha a música que ele escolheu, já no trecho certo; ao passar para a
    próxima tela, a música abaixa e para. Deixem o som do computador ligado
    na mesa de som. As músicas só estão neste arquivo.
-   SILÊNCIO ENTRE AS MÚSICAS: para a apresentadora ler, apertem a pausa
-   (M, B ou o botão de pausa do passador). A música da tela atual abaixa e
-   para, a tela continua, e quando passarem para a próxima tela a música
-   dela toca normalmente.
+   SILÊNCIO ENTRE AS MÚSICAS: na tela de um formando com a música tocando,
+   o primeiro "próxima" (clique, seta →, espaço ou o passador) só abaixa e
+   para a música; a tela continua, em silêncio, para a apresentadora ler.
+   O segundo "próxima" passa para o próximo formando, e a música dele toca.
+   (Se pararem uma música sem querer, a tecla M traz de volta.)
    Na última tela ele fica parado: não fecha nem volta sozinho.
 
 ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
