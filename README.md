@@ -593,7 +593,9 @@ arrastar o vídeo para a janela. O nome e o lugar ficam em `VIDEO`, em
 
 Na descida da escada, a tela de cada formando (ou grupo) toca sozinha a
 música que ele escolheu em `/musica`, já do trecho escolhido, e a música
-abaixa e para ao passar de tela (tecla M para parar). As músicas ficam em
+abaixa e para ao passar de tela. A pausa (tecla M, B ou o botão de pausa do
+passador) para só a música da tela atual, para a apresentadora ler em
+silêncio; a próxima tela toca a dela normalmente (tela preta: Shift + B). As músicas ficam em
 `scripts/telao-musicas/` e vão dentro do programa; quem baixa é
 `scripts/baixar-musicas.mjs`, num computador que acesse o YouTube (precisa de
 `yt-dlp` e ffmpeg):
