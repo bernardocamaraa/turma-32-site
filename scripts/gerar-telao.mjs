@@ -26,7 +26,7 @@
 // seconds), then a loop whose every animation divides CICLO seconds, so the
 // video can repeat the loop with no visible seam.
 //
-// Screens change with a short fade. On a graduate's screen the program
+// Screens change at once, with no transition. On a graduate's screen the program
 // plays their song (scripts/telao-musicas, see baixar-musicas.mjs), from
 // where they chose; leaving the screen fades it out. The songs live inside
 // the program too; the PowerPoint, PDF, stills and videos have no sound.
@@ -252,12 +252,10 @@ ${FONTES}
 .tela.pista .feixes, .tela.pista .brilho { top: 510px; }
 @keyframes pulo { 0% { transform: scale(1.05); } 35% { transform: scale(1); } 100% { transform: scale(1); } }
 
-/* a slide the class made: the image, full screen, coming in softly; texts
-   added in the editor go on top of it */
+/* a slide the class made: the image, full screen, there at once (no
+   transition); texts added in the editor go on top of it */
 .tela.imagem { background: #000; }
-.tela.imagem .arte { position: absolute; inset: 0; background: center/cover no-repeat;
-        animation: arteEntra 1.6s cubic-bezier(.2,.75,.2,1) both; pointer-events: none; }
-@keyframes arteEntra { from { opacity: 0; transform: scale(1.035); } to { opacity: 1; transform: none; } }
+.tela.imagem .arte { position: absolute; inset: 0; background: center/cover no-repeat; pointer-events: none; }
 `;
 
 /** A slide's image, inside the file like everything else. */
@@ -524,7 +522,7 @@ function alternarEdicao() {
     // Start the screen over, so its entrance plays as it will on the night.
     const n = atual;
     atual = -1;
-    mostrar(n, true);
+    mostrar(n);
   }
   encaixar();
 }
@@ -594,9 +592,8 @@ function programa() {
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
   /* The screens are drawn at 1920×1080 and scaled to whatever screen this is. */
   #palco { position: fixed; left: 50%; top: 50%; width: ${LARGURA}px; height: ${ALTURA}px; transform-origin: 0 0; }
-  #palco .tela { display: none; opacity: 0; transition: opacity .5s ease; }
+  #palco .tela { display: none; }
   #palco .tela.ativa { display: block; }
-  #palco .tela.visivel { opacity: 1; }
   body.preto #palco { visibility: hidden; }
   ${ESTILO}
   #ajuda { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82);
@@ -605,7 +602,6 @@ function programa() {
   #ajuda h2 { margin: 0 0 12px; font-size: 34px; color: #fff; }
   #ajuda b { color: #fff; }
   #ajuda p.comecar { margin: 22px 0 0; font-size: 26px; font-weight: bold; }
-  #palco .tela.sem-fade { transition: none; }
   ${EDITOR_CSS}
 </style></head><body>
 <div id="palco">
@@ -701,24 +697,15 @@ function trocarMusica() {
   tocando = nova;
 }
 
-function mostrar(n, semFade) {
+function mostrar(n) {
   n = Math.max(0, Math.min(telas.length - 1, n));
   document.body.classList.remove('preto');
   if (n === atual) return;
-  const antes = telas[atual];
-  if (antes) {
-    antes.classList.remove('visivel');
-    // Taken off once faded: a screen that isn't showing costs nothing, and
-    // showing it again starts its entrance over.
-    if (semFade || editando) antes.classList.remove('ativa');
-    else setTimeout(() => { if (!antes.classList.contains('visivel')) antes.classList.remove('ativa'); }, 520);
-  }
+  // A straight cut: no fade, no transition.
+  if (telas[atual]) telas[atual].classList.remove('ativa');
   atual = n;
   const tela = telas[n];
-  tela.classList.toggle('sem-fade', !!semFade);
   tela.classList.add('ativa');
-  void tela.offsetWidth;
-  tela.classList.add('visivel');
   document.title = (n + 1) + '/' + telas.length + ' · ' + (tela.dataset.nome || '') + ' · Telão Turma 32';
   trocarMusica();
   if (editando) { selecionar(null); barraAtualizar(); }
@@ -840,7 +827,7 @@ const quadros = join(saida, '.quadros');
 writeFileSync(join(saida, 'ABRIR O TELÃO.html'), programaHtml);
 
 // Everything is captured from the program itself, at full size: each screen
-// shown with no fade, its animations frozen at the wanted moment.
+// shown on its own, its animations frozen at the wanted moment.
 const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA } });
 await pagina.goto(pathToFileURL(join(saida, 'ABRIR O TELÃO.html')).href, { waitUntil: 'load' });
@@ -852,9 +839,9 @@ LISTA = await pagina.evaluate(() => telas.map((t) => ({ nome: t.dataset.nome || 
 const imagens = [];
 for (const [i, t] of LISTA.entries()) {
   await pagina.evaluate((n) => {
-    telas.forEach((t) => t.classList.remove('ativa', 'visivel'));
+    telas.forEach((t) => t.classList.remove('ativa'));
     atual = -1;
-    mostrar(n, true);
+    mostrar(n);
   }, i);
 
   // The still: the moment the entrance is over.

@@ -606,7 +606,7 @@ no site, mude lá também e rode de novo.
 
 | Arquivo (em `telao/`) | O que é |
 | --- | --- |
-| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas trocam com um fade curto. Fontes, imagens e músicas vão dentro do arquivo. |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas trocam na hora, sem transição. Fontes, imagens e músicas vão dentro do arquivo. |
 | `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF (sem música). |
 | `telas/` | As telas paradas em JPG 1920×1080, numeradas na ordem. |
 | `videos/` | Só com `--videos`: cada tela em MP4 Full HD (~1 minuto, para deixar repetindo), com a mesma animação. |
