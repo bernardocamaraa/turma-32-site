@@ -594,6 +594,13 @@ abaixa e para ao passar de tela (tecla M para parar). As músicas ficam em
 node scripts/baixar-musicas.mjs
 ```
 
+Uma música baixada de outro jeito (a música inteira, qualquer formato) é
+cortada do mesmo modo, com o código do YouTube que está na lista:
+
+```bash
+node scripts/baixar-musicas.mjs --cortar "caminho/musica.mp3" <código>
+```
+
 O código e o minuto de cada música estão na lista; se alguém trocar a música
 no site, mude lá também e rode de novo.
 
