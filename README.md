@@ -583,6 +583,14 @@ entra) fica no topo do script. Para trocar um slide, substitua o arquivo com o
 mesmo número; para incluir ou tirar, mexa nos arquivos e na lista
 (`scripts/telao-lista.mjs`).
 
+O vídeo da turma passa dentro do programa, na tela dele (logo depois do
+slide 10), sozinho e com som. Ele é grande demais para ir dentro do arquivo:
+no pendrive, o vídeo fica na mesma pasta do `ABRIR O TELÃO.html` com o nome
+`VIDEO DA TURMA.mp4` (MP4 comum, H.264, que qualquer Chrome/Edge toca). Sem
+o arquivo, a tela mostra o logo e a ajuda do programa avisa; dá também para
+arrastar o vídeo para a janela. O nome e o lugar ficam em `VIDEO`, em
+`scripts/telao-lista.mjs`.
+
 Na descida da escada, a tela de cada formando (ou grupo) toca sozinha a
 música que ele escolheu em `/musica`, já do trecho escolhido, e a música
 abaixa e para ao passar de tela (tecla M para parar). As músicas ficam em
@@ -606,7 +614,7 @@ no site, mude lá também e rode de novo.
 
 | Arquivo (em `telao/`) | O que é |
 | --- | --- |
-| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas trocam na hora, sem transição. Fontes, imagens e músicas vão dentro do arquivo. |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas trocam na hora, sem transição. Fontes, imagens e músicas vão dentro do arquivo; o vídeo da turma fica ao lado (`VIDEO DA TURMA.mp4`). |
 | `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF (sem música). |
 | `telas/` | As telas paradas em JPG 1920×1080, numeradas na ordem. |
 | `videos/` | Só com `--videos`: cada tela em MP4 Full HD (~1 minuto, para deixar repetindo), com a mesma animação. |

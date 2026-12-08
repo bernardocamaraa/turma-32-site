@@ -20,11 +20,19 @@ export const DURACAO_MUSICA = 120;
  * from scripts/baixar-musicas.mjs; if someone changes their song on the
  * site, change it here too and run that again.
  *
+ * `video` makes the screen play that file (VIDEO, below) over its slide.
+ *
  * A screen can also be drawn instead of an image, as the program did before
  * the slides existed: `titulo` is the big line, `nomes` the smaller one
  * below, `lado` puts the logo beside the title, `pista` is the dance floor.
  */
 export const DESCIDA = 'Descida da escada';
+/**
+ * The class video's file: too big to go inside the program, it goes on the
+ * pen drive next to it, with exactly this name. Its screen shows its slide
+ * (`imagem`) until the video starts, and if the file isn't there.
+ */
+export const VIDEO = 'VIDEO DA TURMA.mp4';
 export const TELAS = [
   { imagem: '01.webp', nome: 'Seja Bem-vindo', momento: 'Chegada dos convidados' },
   { imagem: '02.webp', nome: 'Queremos te Ver! (álbum de fotos)', momento: 'QR code do álbum colaborativo' },
@@ -36,6 +44,7 @@ export const TELAS = [
   { imagem: '08.webp', nome: 'Discurso do Orador' },
   { imagem: '09.webp', nome: 'Discurso da Oradora' },
   { imagem: '10.webp', nome: 'Logo 32' },
+  { imagem: '10.webp', nome: 'Vídeo da turma', momento: `Toca sozinho, com som (arquivo ${VIDEO})`, video: VIDEO },
   { imagem: '11.webp', nome: 'Juramento Final', momento: 'Proferido por Arthur Caetano' },
   { imagem: '12.webp', nome: 'Entrega dos Diplomas' },
   { imagem: '13.webp', nome: 'Parabéns!' },

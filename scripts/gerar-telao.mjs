@@ -17,8 +17,11 @@
 //   telao/LEIA-ME.txt            instructions for the technician
 //   telao/Telao-Turma-32.zip     all of the above, to unzip on the pen drive
 //
-// Music and the class video are the venue's (the video comes on another
-// pen drive), so the screens have no sound.
+// The class video plays in the program too, on its own screen, from a file
+// kept next to the program on the pen drive (`video` in telao-lista.mjs): it
+// is too big to go inside. If the file isn't there, the screen shows its
+// slide and the help box says so; the video can also be dragged onto the
+// program's window.
 //
 // The animation is plain CSS, so the program and the videos are the same
 // thing: for the videos every animation is paused and set to each frame's
@@ -29,7 +32,8 @@
 // Screens change at once, with no transition. On a graduate's screen the program
 // plays their song (scripts/telao-musicas, see baixar-musicas.mjs), from
 // where they chose; leaving the screen fades it out. The songs live inside
-// the program too; the PowerPoint, PDF, stills and videos have no sound.
+// the program too; the PowerPoint, PDF, stills and videos have no sound
+// (and show the class video's screen as its slide).
 //
 // The program has an editor (Shift+E): texts, positions, sizes, colors and
 // the screens themselves can be changed right there, and "Salvar" downloads
@@ -161,6 +165,17 @@ function musicas() {
     .join('\n');
 }
 
+/**
+ * The class video(s): a <video> per file, over the whole window (outside
+ * the stage, so the editor never copies it), shown while its screen is.
+ * The file sits next to the program, so the src is just its name.
+ */
+function videos() {
+  return [...new Set(TELAS.filter((t) => t.video).map((t) => t.video))]
+    .map((arquivo) => `<video data-arquivo="${escapar(arquivo)}" src="${escapar(encodeURI(arquivo))}" preload="auto" playsinline></video>`)
+    .join('\n');
+}
+
 /** CSS shared by every screen (the program and the capture page). */
 const ESTILO = `
 ${FONTES}
@@ -265,7 +280,8 @@ const arte = (arquivo) => `data:image/webp;base64,${base64(join(raiz, 'scripts',
 function tela(t) {
   if (t.imagem) {
     const musica = t.musica ? ` data-musica="${chaveDaMusica(t.musica)}"` : '';
-    return `<section class="tela imagem" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento ?? '')}"${musica}>
+    const video = t.video ? ` data-video="${escapar(t.video)}"` : '';
+    return `<section class="tela imagem" data-nome="${escapar(t.nome)}" data-momento="${escapar(t.momento ?? '')}"${musica}${video}>
   <div class="arte" style="background-image:url(${arte(t.imagem)})"></div>
   <div class="tudo"></div>
 </section>`;
@@ -439,6 +455,13 @@ function salvar() {
   copia.querySelectorAll('.selecionada').forEach((p) => p.classList.remove('selecionada'));
   copia.querySelectorAll('[contenteditable]').forEach((p) => p.removeAttribute('contenteditable'));
   copia.querySelectorAll('#musicas audio').forEach((a) => a.removeAttribute('style'));
+  // A video dragged in only lives this session: the saved file looks for its file again.
+  copia.querySelectorAll('#videos video').forEach((v) => {
+    v.className = '';
+    v.setAttribute('src', encodeURI(v.dataset.arquivo));
+  });
+  const aviso = copia.querySelector('#aviso-video');
+  if (aviso) { aviso.removeAttribute('style'); aviso.textContent = ''; }
   copia.querySelector('#palco').removeAttribute('style');
   copia.querySelector('#ajuda').removeAttribute('style');
   copia.querySelector('title').textContent = 'Telão · Turma 32';
@@ -594,6 +617,10 @@ function programa() {
   #palco { position: fixed; left: 50%; top: 50%; width: ${LARGURA}px; height: ${ALTURA}px; transform-origin: 0 0; }
   #palco .tela { display: none; }
   #palco .tela.ativa { display: block; }
+  #videos video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; z-index: 1; }
+  #videos video.ativo:not(.falta) { display: block; }
+  body.preto #videos, body.editando #videos { display: none; }
+  #aviso-video { display: none; margin: 18px 0 0; color: #ff8a80; }
   body.preto #palco { visibility: hidden; }
   ${ESTILO}
   #ajuda { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82);
@@ -610,6 +637,9 @@ ${TELAS.map(tela).join('\n')}
 <div id="musicas">
 ${musicas()}
 </div>
+<div id="videos">
+${videos()}
+</div>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32</h2>
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
@@ -617,9 +647,11 @@ ${musicas()}
   <b>Voltar:</b> seta ← <br>
   <b>Tela preta:</b> tecla B (aperte de novo para voltar)<br>
   <b>Música:</b> toca sozinha na tela de cada formando · tecla M para parar (e de novo para voltar)<br>
+  <b>Vídeo:</b> toca sozinho, com som, na tela dele (tecla M também tira o som)<br>
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
   <b>Editar as telas:</b> Shift + E
+  <p id="aviso-video"></p>
   <p class="comecar">Clique em qualquer lugar para começar em tela cheia.</p>
 </div></div>
 <script>
@@ -695,7 +727,61 @@ function trocarMusica() {
   if (tocando && tocando !== nova) sumir(tocando);
   if (nova && nova !== tocando) tocar(nova);
   tocando = nova;
+  trocarVideo();
 }
+
+// The class video: its screen plays it from the start, with sound, over the
+// whole window; it stays on its last frame when it ends; leaving the screen
+// stops it. If the file isn't next to the program, the screen shows its
+// slide and the help box says so; dragging the video onto the window works too.
+let passando = null;
+const listaDeVideos = [...document.querySelectorAll('#videos video')];
+function videoDe(tela) {
+  const arquivo = tela && tela.dataset.video;
+  return arquivo ? listaDeVideos.find((v) => v.dataset.arquivo === arquivo) || null : null;
+}
+function trocarVideo() {
+  const novo = editando ? null : videoDe(telas[atual]);
+  if (passando && passando !== novo) {
+    passando.pause();
+    passando.classList.remove('ativo');
+  }
+  if (novo && novo !== passando) {
+    novo.currentTime = 0;
+    novo.classList.add('ativo');
+  }
+  passando = novo;
+  if (novo) {
+    novo.muted = mudo;
+    if (comecou && novo.paused && !novo.ended) {
+      const p = novo.play();
+      if (p) p.catch(() => {});
+    }
+  }
+}
+function avisarVideo() {
+  const faltam = listaDeVideos.filter((v) => v.classList.contains('falta'));
+  const aviso = document.getElementById('aviso-video');
+  aviso.style.display = faltam.length ? 'block' : 'none';
+  aviso.textContent = faltam.map((v) => {
+    const n = telas.findIndex((t) => t.dataset.video === v.dataset.arquivo) + 1;
+    return '⚠ Não achei o vídeo da tela ' + n + ': coloque o arquivo "' + v.dataset.arquivo +
+      '" na mesma pasta deste programa (ou arraste o vídeo para esta janela).';
+  }).join(' ');
+}
+listaDeVideos.forEach((v) => {
+  v.addEventListener('error', () => { v.classList.add('falta'); avisarVideo(); });
+  v.addEventListener('loadeddata', () => { v.classList.remove('falta'); avisarVideo(); });
+});
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const arquivo = [...e.dataTransfer.files].find((f) => f.type.startsWith('video/'));
+  const v = videoDe(telas[atual]) || listaDeVideos[0];
+  if (!arquivo || !v) return;
+  v.src = URL.createObjectURL(arquivo);
+  if (v === passando) { v.currentTime = 0; trocarVideo(); }
+});
 
 function mostrar(n) {
   n = Math.max(0, Math.min(telas.length - 1, n));
@@ -759,15 +845,30 @@ let LISTA = [];
 const limparNome = (nome) => nome.replace(/[\\/:*?"<>|]/g, '').trim() || 'Tela';
 const numerado = (i, extensao) => `${String(i + 1).padStart(2, '0')} - ${limparNome(LISTA[i].nome)}.${extensao}`;
 
+/** LEIA-ME's word on the class video: where its file has to be. */
+function textoDoVideo() {
+  const comVideo = LISTA.map((t, i) => ({ ...t, n: i + 1 })).filter((t) => t.video);
+  if (!comVideo.length) return '';
+  const arquivos = [...new Set(comVideo.map((t) => t.video))];
+  const telasDoVideo = comVideo.map((t) => t.n).join(', ');
+  return `
+VÍDEO DA TURMA: passa dentro do programa (ABRIR O TELÃO.html), sozinho e
+com som, na tela ${telasDoVideo}. O vídeo é grande demais para ir dentro do
+programa: o arquivo ${arquivos.map((a) => `"${a}"`).join(', ')} precisa estar NA MESMA PASTA
+que o ABRIR O TELÃO.html, com esse nome exato. Se ele não estiver lá, a
+tela mostra o logo e a ajuda (tecla H) avisa; também dá para arrastar o
+arquivo do vídeo para a janela do programa. O PowerPoint, o PDF e as
+imagens não têm som nem vídeo.
+`;
+}
+
 function leiaMe() {
   const linhas = LISTA.map((t, i) => `  ${String(i + 1).padStart(2, ' ')}. ${t.momento ? `${t.nome.padEnd(48)}${t.momento}` : t.nome}`);
   return `TELÃO DA FORMATURA · TURMA 32 · COLÉGIO EME
 ============================================
 
 Aqui estão as ${LISTA.length} telas da formatura, na ordem em que entram.
-As telas não têm som: a música e o vídeo da trajetória não estão aqui
-(o vídeo vem em outro pendrive).
-
+${textoDoVideo()}
 Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
 
 1) ABRIR O TELÃO.html   (o mais simples)
@@ -832,9 +933,11 @@ const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executable
 const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA } });
 await pagina.goto(pathToFileURL(join(saida, 'ABRIR O TELÃO.html')).href, { waitUntil: 'load' });
 await pagina.evaluate(() => document.fonts.ready);
-await pagina.addStyleTag({ content: '#ajuda, #editor { display: none !important; }' });
+await pagina.addStyleTag({ content: '#ajuda, #editor, #videos { display: none !important; }' });
 await pagina.evaluate(() => { mudo = true; });
-LISTA = await pagina.evaluate(() => telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '' })));
+LISTA = await pagina.evaluate(() =>
+  telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '', video: t.dataset.video || '' })),
+);
 
 const imagens = [];
 for (const [i, t] of LISTA.entries()) {
