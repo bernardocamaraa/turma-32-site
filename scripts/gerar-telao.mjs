@@ -645,9 +645,10 @@ ${videos()}
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
-  <b>Tela preta:</b> tecla B (aperte de novo para voltar)<br>
-  <b>Música:</b> toca sozinha na tela de cada formando · tecla M para parar (e de novo para voltar)<br>
-  <b>Vídeo:</b> toca sozinho, com som, na tela dele (tecla M também tira o som)<br>
+  <b>Música:</b> toca sozinha na tela de cada formando<br>
+  <b>Pausar a música:</b> tecla M, B ou o botão de pausa do passador · fica em silêncio até a próxima tela, que toca a dela (aperte de novo para voltar)<br>
+  <b>Vídeo:</b> toca sozinho, com som, na tela dele (a pausa também tira o som)<br>
+  <b>Tela preta:</b> Shift + B (aperte de novo para voltar)<br>
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
   <b>Editar as telas:</b> Shift + E
@@ -689,8 +690,12 @@ function avancar() {
 
 // The songs: each graduate's screen plays theirs (an <audio> in #musicas,
 // named by the screen's data-musica) from the start; leaving it fades the
-// song out. M stops and brings the music back; editing keeps it quiet.
-let mudo = false;
+// song out. Pause (M, B, the clicker's pause button) stops the song of the
+// screen showing, so there's silence until the next screen, whose song
+// plays as usual; pressing it again brings the song back from its start.
+// Editing keeps everything quiet.
+/** The screen whose sound was stopped (only that one: the next plays). */
+let silenciada = null;
 /** Music waits for the first click (browsers only play sound after one). */
 let comecou = false;
 let tocando = null;
@@ -723,7 +728,7 @@ function tocar(a) {
 }
 /** The music for the screen now showing (a duplicated screen keeps it going). */
 function trocarMusica() {
-  const nova = mudo || editando || !comecou ? null : audioDe(telas[atual]);
+  const nova = editando || !comecou || silenciada === telas[atual] ? null : audioDe(telas[atual]);
   if (tocando && tocando !== nova) sumir(tocando);
   if (nova && nova !== tocando) tocar(nova);
   tocando = nova;
@@ -752,7 +757,7 @@ function trocarVideo() {
   }
   passando = novo;
   if (novo) {
-    novo.muted = mudo;
+    novo.muted = silenciada === telas[atual];
     if (comecou && novo.paused && !novo.ended) {
       const p = novo.play();
       if (p) p.catch(() => {});
@@ -792,6 +797,7 @@ function mostrar(n) {
   atual = n;
   const tela = telas[n];
   tela.classList.add('ativa');
+  silenciada = null;
   document.title = (n + 1) + '/' + telas.length + ' · ' + (tela.dataset.nome || '') + ' · Telão Turma 32';
   trocarMusica();
   if (editando) { selecionar(null); barraAtualizar(); }
@@ -830,9 +836,14 @@ document.addEventListener('keydown', (e) => {
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); mostrar(atual - 1); }
   else if (k === 'Home') { e.preventDefault(); mostrar(0); }
   else if (k === 'End') { e.preventDefault(); mostrar(telas.length - 1); }
-  else if (k === 'b' || k === 'B' || k === '.') { e.preventDefault(); document.body.classList.toggle('preto'); }
+  else if (k === 'B' && e.shiftKey) { e.preventDefault(); document.body.classList.toggle('preto'); }
   else if (k === 'f' || k === 'F' || k === 'F5') { e.preventDefault(); telaCheia(); }
-  else if (k === 'm' || k === 'M') { e.preventDefault(); mudo = !mudo; trocarMusica(); }
+  // Pause: silence until the next screen (a clicker's pause/blank button sends B or .).
+  else if (['m', 'M', 'b', 'B', '.', 's', 'S', 'Pause', 'MediaPlayPause', 'MediaStop'].includes(k)) {
+    e.preventDefault();
+    silenciada = silenciada === telas[atual] ? null : telas[atual];
+    trocarMusica();
+  }
 });
 mostrar(0);
 </script>
@@ -876,8 +887,9 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    precisar de internet. Clique uma vez e ele fica em tela cheia.
      Próxima tela ...... clique, espaço, Enter, seta → ou o passador de slides
      Voltar ............ seta ←  (ou botão direito do mouse)
-     Tela preta ........ tecla B (aperte de novo para voltar)
-     Parar a música .... tecla M (aperte de novo para voltar)
+     Pausar a música ... tecla M, B ou o botão de pausa do passador
+                         (aperte de novo para a música voltar)
+     Tela preta ........ Shift + B (aperte de novo para voltar)
      Primeira tela ..... Home       Última tela ... End
      Ir para uma tela .. digite o número e Enter (ex.: 1 1 Enter = tela 11)
      Ajuda ............. H          Sair da tela cheia ... Esc
@@ -885,6 +897,10 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    sozinha a música que ele escolheu, já no trecho certo; ao passar para a
    próxima tela, a música abaixa e para. Deixem o som do computador ligado
    na mesa de som. As músicas só estão neste arquivo.
+   SILÊNCIO ENTRE AS MÚSICAS: para a apresentadora ler, apertem a pausa
+   (M, B ou o botão de pausa do passador). A música da tela atual abaixa e
+   para, a tela continua, e quando passarem para a próxima tela a música
+   dela toca normalmente.
    Na última tela ele fica parado: não fecha nem volta sozinho.
 
 ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
@@ -934,7 +950,7 @@ const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALT
 await pagina.goto(pathToFileURL(join(saida, 'ABRIR O TELÃO.html')).href, { waitUntil: 'load' });
 await pagina.evaluate(() => document.fonts.ready);
 await pagina.addStyleTag({ content: '#ajuda, #editor, #videos { display: none !important; }' });
-await pagina.evaluate(() => { mudo = true; });
+await pagina.evaluate(() => { comecou = false; });
 LISTA = await pagina.evaluate(() =>
   telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '', video: t.dataset.video || '' })),
 );
