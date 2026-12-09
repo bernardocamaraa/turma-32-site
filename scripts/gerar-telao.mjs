@@ -718,7 +718,8 @@ let silenciada = null;
 /** Music waits for the first click (browsers only play sound after one). */
 let comecou = false;
 let tocando = null;
-const SUMIR = 1.5;
+/** Seconds a song takes to fade out when it's stopped or its screen is left. */
+const SUMIR = 4;
 function audioDe(tela) {
   const chave = tela && tela.dataset.musica;
   return chave ? document.getElementById('m-' + chave) : null;
