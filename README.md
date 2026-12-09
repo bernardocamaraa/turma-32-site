@@ -597,7 +597,8 @@ abaixa e para ao passar de tela. Tudo na seta: na tela de um formando com a
 música tocando, o primeiro "próxima" (seta, clique, passador) só para a
 música, e a tela fica em silêncio para a apresentadora ler; o segundo passa
 para a próxima tela, que toca a dela (a tecla M traz uma música de volta). As músicas ficam em
-`scripts/telao-musicas/` e vão dentro do programa; quem baixa é
+`scripts/telao-musicas/` e vão dentro do programa (e, como MP3 soltos na ordem da
+descida, na pasta `musicas` do pacote, para o DJ); quem baixa é
 `scripts/baixar-musicas.mjs`, num computador que acesse o YouTube (precisa de
 `yt-dlp` e ffmpeg):
 

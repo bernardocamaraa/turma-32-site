@@ -14,6 +14,8 @@
 //   telao/telas/NN - Nome.jpg    each screen as a still image
 //   telao/Telão Turma 32.pdf     the stills, one page per screen
 //   telao/Telão Turma 32.pptx    the stills, one slide per screen
+//   telao/musicas/NN - Nome.mp3  the graduates' songs, already cut, in the
+//                                order they come down (for the DJ, or a spare)
 //   telao/LEIA-ME.txt            instructions for the technician
 //   telao/Telao-Turma-32.zip     all of the above, to unzip on the pen drive
 //
@@ -67,7 +69,7 @@ const COM_VIDEOS = process.argv.includes('--videos');
 const DE = process.argv.includes('--de') ? process.argv[process.argv.indexOf('--de') + 1] : null;
 
 /** The screens, in order (scripts/telao-lista.mjs). */
-import { TELAS, arquivoDaMusica } from './telao-lista.mjs';
+import { PASTA_MUSICAS, TELAS, arquivoDaMusica } from './telao-lista.mjs';
 
 const LARGURA = 1920;
 const ALTURA = 1080;
@@ -930,11 +932,17 @@ ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full H
 ` : ''}${COM_VIDEOS ? 3 : 2}) Telão Turma 32.pptx  — PowerPoint (F5 para apresentar), telas paradas
 ${COM_VIDEOS ? 4 : 3}) Telão Turma 32.pdf   — qualquer leitor de PDF, telas paradas
 ${COM_VIDEOS ? 5 : 4}) Pasta "telas"        — as telas paradas em JPG (1920×1080, Full HD 16:9)
+${COM_VIDEOS ? 6 : 5}) Pasta "musicas"      — as músicas dos formandos em MP3, já cortadas no
+                          trecho certo, na ordem da descida (para o DJ, ou
+                          se precisarem tocar fora do programa)
 
 ORDEM DAS TELAS
 ${linhas.join('\n')}
 
-A tela 1 fica parada enquanto os convidados chegam, e a última
+${MUSICAS.length ? `MÚSICAS DA DESCIDA (pasta "musicas", na ordem)
+${MUSICAS.map((t) => `  ${t.arquivo.replace(/\.mp3$/, '').padEnd(54)}tela ${t.tela}`).join('\n')}
+
+` : ''}A tela 1 fica parada enquanto os convidados chegam, e a última
 (o logo 32) fica parada quando a pista abre.
 
 Na descida da escada, cada formando (ou grupo) tem a sua tela, e a música
@@ -973,8 +981,22 @@ await pagina.evaluate(() => document.fonts.ready);
 await pagina.addStyleTag({ content: '#ajuda, #editor, #videos { display: none !important; }' });
 await pagina.evaluate(() => { comecou = false; });
 LISTA = await pagina.evaluate(() =>
-  telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '', video: t.dataset.video || '' })),
+  telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '', video: t.dataset.video || '', musica: t.dataset.musica || '' })),
 );
+
+// The songs as plain MP3s too, in the order the graduates come down,
+// numbered 01, 02…: the same cut files the program plays, only tagged with
+// the graduate's name (the audio is copied, not re-encoded).
+const MUSICAS = LISTA.map((t, i) => ({ ...t, tela: i + 1 }))
+  .filter((t) => t.musica && existsSync(join(PASTA_MUSICAS, `${t.musica}.mp3`)))
+  .map((t, i) => ({ ...t, arquivo: `${String(i + 1).padStart(2, '0')} - ${limparNome(t.nome)}.mp3` }));
+mkdirSync(join(saida, 'musicas'), { recursive: true });
+for (const [i, t] of MUSICAS.entries()) {
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(PASTA_MUSICAS, `${t.musica}.mp3`), '-map', '0:a', '-c', 'copy',
+    '-map_metadata', '-1', '-id3v2_version', '3', '-metadata', `title=${t.nome}`, '-metadata', `track=${i + 1}/${MUSICAS.length}`,
+    '-metadata', 'album=Telão Turma 32 · Descida da escada', join(saida, 'musicas', t.arquivo)]);
+}
+console.log(`✓ musicas (${MUSICAS.length})`);
 
 const imagens = [];
 for (const [i, t] of LISTA.entries()) {
@@ -1053,6 +1075,9 @@ for (const [nome, bytes] of Object.entries(arquivos)) {
 const pasta = {};
 for (const [nome, bytes] of Object.entries(arquivos)) pasta[nome] = [new Uint8Array(bytes), { level: 0 }];
 pasta.telas = Object.fromEntries(imagens.map((jpg, i) => [numerado(i, 'jpg'), [new Uint8Array(jpg), { level: 0 }]]));
+pasta.musicas = Object.fromEntries(
+  MUSICAS.map((t) => [t.arquivo, [new Uint8Array(readFileSync(join(saida, 'musicas', t.arquivo))), { level: 0 }]]),
+);
 if (COM_VIDEOS) {
   pasta.videos = Object.fromEntries(
     LISTA.map((_, i) => numerado(i, 'mp4'))
