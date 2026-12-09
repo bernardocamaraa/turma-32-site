@@ -33,6 +33,10 @@ export const DESCIDA = 'Descida da escada';
  * (`imagem`) until the video starts, and if the file isn't there.
  */
 export const VIDEO = 'VIDEO DA TURMA.mp4';
+
+// The class's plain background (the first slide of their deck, with no text):
+// the program passes through it between every two screens.
+export const FUNDO = 'fundo.webp';
 export const TELAS = [
   { imagem: '01.webp', nome: 'Seja Bem-vindo', momento: 'Chegada dos convidados' },
   { imagem: '02.webp', nome: 'Queremos te Ver! (álbum de fotos)', momento: 'QR code do álbum colaborativo' },
