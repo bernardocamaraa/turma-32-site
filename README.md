@@ -619,7 +619,7 @@ no site, mude lá também e rode de novo.
 
 | Arquivo (em `telao/`) | O que é |
 | --- | --- |
-| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. As telas trocam na hora, sem transição. Fontes, imagens e músicas vão dentro do arquivo; o vídeo da turma fica ao lado (`VIDEO DA TURMA.mp4`). A tecla C (ou o botão na ajuda) escolhe o monitor e a saída de som (Chrome/Edge), e a escolha fica guardada no computador. |
+| `ABRIR O TELÃO.html` | O "programa": abre com dois cliques em qualquer navegador, sem internet, fica em tela cheia e passa de tela com clique, espaço, setas ou passador de slides. Entre uma tela e outra o texto some e o próximo aparece sobre o fundo da turma (o primeiro slide, só com o fundo: `scripts/telao-telas/fundo.webp`); cada slide aparece exatamente como foi feito. Fontes, imagens e músicas vão dentro do arquivo; o vídeo da turma fica ao lado (`VIDEO DA TURMA.mp4`). A tecla C (ou o botão na ajuda) escolhe o monitor e a saída de som (Chrome/Edge), e a escolha fica guardada no computador. |
 | `Telão Turma 32.pptx` / `.pdf` | As telas paradas, para PowerPoint ou leitor de PDF (sem música). |
 | `telas/` | As telas paradas em JPG 1920×1080, numeradas na ordem. |
 | `videos/` | Só com `--videos`: cada tela em MP4 Full HD (~1 minuto, para deixar repetindo), com a mesma animação. |

@@ -31,7 +31,11 @@
 // seconds), then a loop whose every animation divides CICLO seconds, so the
 // video can repeat the loop with no visible seam.
 //
-// Screens change at once, with no transition. On a graduate's screen the program
+// Between two screens the program passes through the class's plain
+// background (scripts/telao-telas/fundo.webp, the first slide of their deck):
+// the screen fades out to it, then the next one fades in over it, so the texts
+// seem to vanish and appear while the background stays. Each slide itself is
+// shown exactly as made. On a graduate's screen the program
 // plays their song (scripts/telao-musicas, see baixar-musicas.mjs), from
 // where they chose; leaving the screen fades it out. The songs live inside
 // the program too; the PowerPoint, PDF, stills and videos have no sound
@@ -69,7 +73,7 @@ const COM_VIDEOS = process.argv.includes('--videos');
 const DE = process.argv.includes('--de') ? process.argv[process.argv.indexOf('--de') + 1] : null;
 
 /** The screens, in order (scripts/telao-lista.mjs). */
-import { PASTA_MUSICAS, TELAS, arquivoDaMusica } from './telao-lista.mjs';
+import { FUNDO, PASTA_MUSICAS, TELAS, arquivoDaMusica } from './telao-lista.mjs';
 
 const LARGURA = 1920;
 const ALTURA = 1080;
@@ -273,9 +277,9 @@ ${FONTES}
 .tela.pista .feixes, .tela.pista .brilho { top: 510px; }
 @keyframes pulo { 0% { transform: scale(1.05); } 35% { transform: scale(1); } 100% { transform: scale(1); } }
 
-/* a slide the class made: the image, full screen, there at once (no
-   transition); texts added in the editor go on top of it */
-.tela.imagem { background: #000; }
+/* a slide the class made: the image, full screen; texts added in the editor
+   go on top of it. Transparent so the background (#fundo) shows while it fades. */
+.tela.imagem { background: transparent; }
 .tela.imagem .arte { position: absolute; inset: 0; background: center/cover no-repeat; pointer-events: none; }
 `;
 
@@ -626,6 +630,7 @@ function programa() {
   #palco { position: fixed; left: 50%; top: 50%; width: ${LARGURA}px; height: ${ALTURA}px; transform-origin: 0 0; }
   #palco .tela { display: none; }
   #palco .tela.ativa { display: block; }
+  #fundo { position: absolute; inset: 0; background: #000 center/cover no-repeat; }
   #videos video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; z-index: 1; }
   #videos video.ativo:not(.falta) { display: block; }
   body.preto #videos, body.editando #videos { display: none; }
@@ -656,6 +661,7 @@ function programa() {
   ${EDITOR_CSS}
 </style></head><body>
 <div id="palco">
+<div id="fundo" style="background-image: url(${arte(FUNDO)})"></div>
 ${TELAS.map(tela).join('\n')}
 </div>
 <div id="musicas">
@@ -802,26 +808,45 @@ function trocarMusica() {
 // whole window; it stays on its last frame when it ends; leaving the screen
 // stops it. If the file isn't next to the program, the screen shows its
 // slide and the help box says so; dragging the video onto the window works too.
+// The passage between screens, in ms (see passar below).
+const SAIDA = 600, PAUSA = 150, ENTRA = 700;
 let passando = null;
 const listaDeVideos = [...document.querySelectorAll('#videos video')];
 function videoDe(tela) {
   const arquivo = tela && tela.dataset.video;
   return arquivo ? listaDeVideos.find((v) => v.dataset.arquivo === arquivo) || null : null;
 }
+// Like the screens, it fades out to the background and fades in after it
+// (it starts playing once it begins to appear).
+let esperaVideo = null;
 function trocarVideo() {
   const novo = editando ? null : videoDe(telas[atual]);
   if (passando && passando !== novo) {
-    passando.pause();
-    passando.classList.remove('ativo');
+    const v = passando;
+    clearTimeout(esperaVideo);
+    v.getAnimations().forEach((a) => a.cancel());
+    if (editando || !v.classList.contains('ativo')) { v.pause(); v.classList.remove('ativo'); }
+    else {
+      const a = v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SAIDA, easing: 'ease-in-out', fill: 'forwards' });
+      a.onfinish = () => { if (v !== passando) { v.pause(); v.classList.remove('ativo'); } a.cancel(); };
+    }
   }
   if (novo && novo !== passando) {
+    novo.getAnimations().forEach((a) => a.cancel());
+    novo.pause();
     novo.currentTime = 0;
     novo.classList.add('ativo');
+    const espera = passando || telas.some((t) => t !== telas[atual] && t.classList.contains('ativa')) ? SAIDA + PAUSA : 0;
+    novo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ENTRA, delay: espera, easing: 'ease-in-out', fill: 'backwards' });
+    passando = novo;
+    clearTimeout(esperaVideo);
+    esperaVideo = setTimeout(() => { esperaVideo = null; trocarVideo(); }, espera);
+    return;
   }
   passando = novo;
   if (novo) {
     novo.muted = abaixada === telas[atual];
-    if (comecou && novo.paused && !novo.ended) {
+    if (comecou && !esperaVideo && novo.paused && !novo.ended) {
       const p = novo.play();
       if (p) p.catch(() => {});
     }
@@ -851,15 +876,47 @@ document.addEventListener('drop', (e) => {
   if (v === passando) { v.currentTime = 0; trocarVideo(); }
 });
 
+// The way from one screen to the next: the old one fades out to the plain
+// background (SAIDA ms), the background stays a moment (PAUSA ms), then the new
+// one fades in (ENTRA ms; the times are set up top). A key pressed mid-way starts again from what is on
+// screen now. In the editor (and before the first screen) it is a cut.
+let passagem = [];
+function passar(antes, depois) {
+  // how visible each screen is right now, before stopping what is running
+  const agora = new Map();
+  [antes, depois, ...passagem.map((a) => a.effect.target)].forEach((t) => {
+    if (t && t.classList.contains('ativa')) agora.set(t, +getComputedStyle(t).opacity);
+  });
+  const meio = passagem.map((a) => a.effect.target);
+  passagem.forEach((a) => a.cancel());
+  passagem = [];
+  // whatever is still half visible from an earlier passage leaves with antes
+  const saem = [...new Set([antes, ...meio])].filter((t) => t && t !== depois && t.classList.contains('ativa'));
+  if (editando || !saem.length) {
+    saem.forEach((t) => t.classList.remove('ativa'));
+    depois.classList.add('ativa');
+    return;
+  }
+  saem.forEach((t) => {
+    const a = t.animate([{ opacity: agora.get(t) }, { opacity: 0 }], { duration: SAIDA, easing: 'ease-in-out', fill: 'forwards' });
+    a.onfinish = () => { t.classList.remove('ativa'); a.cancel(); };
+    passagem.push(a);
+  });
+  const ja = agora.get(depois) || 0;
+  depois.classList.add('ativa');
+  const b = depois.animate([{ opacity: ja }, { opacity: 1 }], { duration: ENTRA, delay: SAIDA + PAUSA, easing: 'ease-in-out', fill: 'backwards' });
+  b.onfinish = () => { passagem = passagem.filter((x) => x !== b); };
+  passagem.push(b);
+}
+
 function mostrar(n) {
   n = Math.max(0, Math.min(telas.length - 1, n));
   document.body.classList.remove('preto');
   if (n === atual) return;
-  // A straight cut: no fade, no transition.
-  if (telas[atual]) telas[atual].classList.remove('ativa');
+  const antes = telas[atual];
   atual = n;
   const tela = telas[n];
-  tela.classList.add('ativa');
+  passar(antes, tela);
   abaixada = null;
   document.title = (n + 1) + '/' + telas.length + ' · ' + (tela.dataset.nome || '') + ' · Telão Turma 32';
   trocarMusica();
