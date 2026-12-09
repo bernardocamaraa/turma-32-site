@@ -461,7 +461,7 @@ function salvar() {
   const copia = document.documentElement.cloneNode(true);
   copia.querySelector('#editor') && copia.querySelector('#editor').remove();
   copia.querySelector('body').classList.remove('editando', 'preto');
-  copia.querySelectorAll('#palco .tela').forEach((t) => t.classList.remove('ativa', 'visivel', 'sem-fade', 'tem-video'));
+  copia.querySelectorAll('#palco .tela').forEach((t) => t.classList.remove('ativa', 'visivel', 'sem-fade', 'tem-video', 'video-acabou'));
   copia.querySelectorAll('.selecionada').forEach((p) => p.classList.remove('selecionada'));
   copia.querySelectorAll('[contenteditable]').forEach((p) => p.removeAttribute('contenteditable'));
   copia.querySelectorAll('#musicas audio').forEach((a) => a.removeAttribute('style'));
@@ -632,11 +632,13 @@ function programa() {
   #palco .tela.ativa { display: block; }
   #fundo { position: absolute; inset: 0; background: #000 center/cover no-repeat; }
   #videos video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; z-index: 1; }
-  #videos video.ativo:not(.falta) { display: block; }
+  #videos video.ativo:not(.falta):not(.acabou) { display: block; }
   /* when the video is there, its screen's slide stays hidden (only the
      background under the fading video), so the slide before it doesn't come
      back for a moment; without the video the slide shows as usual */
   body:not(.editando) #palco .tela.tem-video .arte { visibility: hidden; }
+  /* and once the video has ended, the slide (the 32) comes back */
+  body:not(.editando) #palco .tela.tem-video.video-acabou .arte { visibility: visible; }
   body.preto #videos, body.editando #videos { display: none; }
   #aviso-video, #aviso-som { display: none; margin: 18px 0 0; color: #ff8a80; }
   body.preto #palco { visibility: hidden; }
@@ -810,7 +812,8 @@ function trocarMusica() {
 }
 
 // The class video: its screen plays it from the start, with sound, over the
-// whole window; it stays on its last frame when it ends; leaving the screen
+// whole window; when it ends it fades out to the background and the screen's
+// slide (the 32) fades in, and stays; leaving the screen
 // stops it. If the file isn't next to the program, the screen shows its
 // slide and the help box says so; dragging the video onto the window works too.
 // The passage between screens, in ms (see passar below).
@@ -834,10 +837,11 @@ function trocarVideo() {
   if (passando && passando !== novo) {
     const v = passando;
     clearTimeout(esperaVideo);
+    const visto = +getComputedStyle(v).opacity;
     v.getAnimations().forEach((a) => a.cancel());
-    if (editando || !v.classList.contains('ativo')) { v.pause(); v.classList.remove('ativo'); }
+    if (editando || !v.classList.contains('ativo') || v.classList.contains('acabou')) { v.pause(); v.classList.remove('ativo', 'acabou'); }
     else {
-      const a = v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SAIDA, easing: 'ease-in-out', fill: 'forwards' });
+      const a = v.animate([{ opacity: visto }, { opacity: 0 }], { duration: SAIDA, easing: 'ease-in-out', fill: 'forwards' });
       a.onfinish = () => { if (v !== passando) { v.pause(); v.classList.remove('ativo'); } a.cancel(); };
     }
   }
@@ -845,6 +849,8 @@ function trocarVideo() {
     novo.getAnimations().forEach((a) => a.cancel());
     novo.pause();
     novo.currentTime = 0;
+    novo.classList.remove('acabou');
+    telas.forEach((t) => t.classList.remove('video-acabou'));
     novo.classList.add('ativo');
     const espera = passando || telas.some((t) => t !== telas[atual] && t.classList.contains('ativa')) ? SAIDA + PAUSA : 0;
     novo.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ENTRA, delay: espera, easing: 'ease-in-out', fill: 'backwards' });
@@ -876,7 +882,23 @@ function marcarVideo(v) {
   const ok = !v.classList.contains('falta') && v.readyState >= 2;
   telas.filter((t) => t.dataset.video === v.dataset.arquivo).forEach((t) => t.classList.toggle('tem-video', ok));
 }
+// The end of the video: it fades out to the background, then the screen's
+// slide (the 32) fades in and stays.
+function acabouVideo(v) {
+  if (v !== passando || editando) return;
+  const tela = telas[atual];
+  const a = v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SAIDA, easing: 'ease-in-out', fill: 'forwards' });
+  a.onfinish = () => {
+    if (v !== passando) return;
+    v.classList.add('acabou');
+    a.cancel();
+    tela.classList.add('video-acabou');
+    const arte = tela.querySelector('.arte');
+    if (arte) arte.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ENTRA, delay: PAUSA, easing: 'ease-in-out', fill: 'backwards' });
+  };
+}
 listaDeVideos.forEach((v) => {
+  v.addEventListener('ended', () => acabouVideo(v));
   v.addEventListener('error', () => { v.classList.add('falta'); marcarVideo(v); avisarVideo(); });
   v.addEventListener('loadeddata', () => { v.classList.remove('falta'); marcarVideo(v); avisarVideo(); });
 });
@@ -1193,7 +1215,7 @@ function textoDoVideo() {
   const telasDoVideo = comVideo.map((t) => t.n).join(', ');
   return `
 VÍDEO DA TURMA: passa dentro do programa (ABRIR O TELÃO.html), sozinho e
-com som, na tela ${telasDoVideo}. O vídeo é grande demais para ir dentro do
+com som, na tela ${telasDoVideo}; quando ele acaba, some e aparece o 32. O vídeo é grande demais para ir dentro do
 programa: o arquivo ${arquivos.map((a) => `"${a}"`).join(', ')} precisa estar NA MESMA PASTA
 que o ABRIR O TELÃO.html, com esse nome exato. Se ele não estiver lá, a
 tela mostra o logo e a ajuda (tecla H) avisa; também dá para arrastar o
