@@ -594,9 +594,10 @@ arrastar o vídeo para a janela. O nome e o lugar ficam em `VIDEO`, em
 Na descida da escada, a tela de cada formando (ou grupo) toca sozinha a
 música que ele escolheu em `/musica`, já do trecho escolhido, e a música
 abaixa e para ao passar de tela. Tudo na seta: na tela de um formando com a
-música tocando, o primeiro "próxima" (seta, clique, passador) só para a
-música, e a tela fica em silêncio para a apresentadora ler; o segundo passa
-para a próxima tela, que toca a dela (a tecla M traz uma música de volta). As músicas ficam em
+música tocando, o primeiro "próxima" (seta, clique, passador) só abaixa a
+música até ficar bem baixinha (ela continua tocando, por baixo da
+apresentadora); o segundo passa para a próxima tela, que toca a dela alta (a
+tecla M sobe a música de novo). As músicas ficam em
 `scripts/telao-musicas/` e vão dentro do programa (e, como MP3 soltos na ordem da
 descida, na pasta `musicas` do pacote, para o DJ); quem baixa é
 `scripts/baixar-musicas.mjs`, num computador que acesse o YouTube (precisa de

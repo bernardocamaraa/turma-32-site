@@ -651,9 +651,9 @@ ${videos()}
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
-  <b>Música:</b> toca sozinha na tela de cada formando. Na tela de um formando, o primeiro → só para a música (a tela fica, em silêncio); o segundo → passa para a próxima, que toca a dela<br>
+  <b>Música:</b> toca sozinha na tela de cada formando. Na tela de um formando, o primeiro → abaixa a música até ficar bem baixinha (a tela fica); o segundo → passa para a próxima, que toca a dela<br>
   <b>Vídeo:</b> toca sozinho, com som, na tela dele<br>
-  <b>Tela preta:</b> tecla B (aperte de novo para voltar) · <b>Música de volta:</b> tecla M<br>
+  <b>Tela preta:</b> tecla B (aperte de novo para voltar) · <b>Música alta de novo:</b> tecla M<br>
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
   <b>Editar as telas:</b> Shift + E
@@ -690,33 +690,35 @@ encaixar();
 
 /**
  * Next (click, arrow, space, the clicker). On a graduate's screen whose song
- * is playing, the first "next" only stops the song, the screen staying, so
- * there's silence for the presenter to read; the next one goes on, and the
- * new screen plays its own song.
+ * is playing loud, the first "next" only fades the song down to very low
+ * (it keeps playing, under the presenter's voice), the screen staying; the
+ * next one goes on, the low song fades out and the new screen plays its own.
  */
-let silenciouEm = 0;
+let abaixouEm = 0;
 function avancar() {
-  if (tocando && !tocando.paused && silenciada !== telas[atual]) {
-    silenciada = telas[atual];
-    silenciouEm = Date.now();
-    trocarMusica();
+  if (tocando && !tocando.paused && abaixada !== telas[atual]) {
+    abaixada = telas[atual];
+    abaixouEm = Date.now();
+    rampa(tocando, BAIXO);
     return;
   }
-  // A "next" right after the silence is the same press arriving twice (a
-  // key held down, a clicker or keyboard that sends it double): ignored, so
-  // the silence isn't skipped. A real second press comes later than this.
-  if (silenciada === telas[atual] && Date.now() - silenciouEm < 700) return;
+  // A "next" right after the song went down is the same press arriving
+  // twice (a key held down, a clicker or keyboard that sends it double):
+  // ignored, so the low part isn't skipped. A real second press comes later.
+  if (abaixada === telas[atual] && Date.now() - abaixouEm < 700) return;
   mostrar(atual + 1);
 }
 
 // The songs: each graduate's screen plays theirs (an <audio> in #musicas,
 // named by the screen's data-musica) from the start; leaving it fades the
-// song out. "Next" stops a playing song before it moves on (see avancar),
-// so there's silence until the next screen, whose song plays as usual; M
-// does the same, and brings the song back if pressed again. Editing keeps
-// everything quiet.
-/** The screen whose sound was stopped (only that one: the next plays). */
-let silenciada = null;
+// song out. "Next" first turns a playing song down to very low (see
+// avancar), so the presenter can talk over it until the next screen, whose
+// song plays as usual; M turns it down too, and back up if pressed again.
+// Editing keeps everything quiet.
+/** The screen whose song is playing low (only that one: the next plays loud). */
+let abaixada = null;
+/** The volume of a song turned down: very low, still heard under a voice. */
+const BAIXO = 0.12;
 /** Music waits for the first click (browsers only play sound after one). */
 let comecou = false;
 let tocando = null;
@@ -726,21 +728,25 @@ function audioDe(tela) {
   const chave = tela && tela.dataset.musica;
   return chave ? document.getElementById('m-' + chave) : null;
 }
-function sumir(a) {
+/** Takes a playing song's volume to alvo over SUMIR seconds; at 0 it stops. */
+function rampa(a, alvo) {
   clearInterval(a.sumindo);
   if (a.paused) return;
   const comeco = Date.now();
   const volume = a.volume;
   a.sumindo = setInterval(() => {
     const f = Math.min(1, (Date.now() - comeco) / (SUMIR * 1000));
-    a.volume = volume * (1 - f);
+    a.volume = volume + (alvo - volume) * f;
     if (f === 1) {
       clearInterval(a.sumindo);
-      a.pause();
-      a.currentTime = 0;
+      if (alvo === 0) {
+        a.pause();
+        a.currentTime = 0;
+      }
     }
   }, 40);
 }
+const sumir = (a) => rampa(a, 0);
 function tocar(a) {
   clearInterval(a.sumindo);
   a.volume = 1;
@@ -750,7 +756,7 @@ function tocar(a) {
 }
 /** The music for the screen now showing (a duplicated screen keeps it going). */
 function trocarMusica() {
-  const nova = editando || !comecou || silenciada === telas[atual] ? null : audioDe(telas[atual]);
+  const nova = editando || !comecou ? null : audioDe(telas[atual]);
   if (tocando && tocando !== nova) sumir(tocando);
   if (nova && nova !== tocando) tocar(nova);
   tocando = nova;
@@ -779,7 +785,7 @@ function trocarVideo() {
   }
   passando = novo;
   if (novo) {
-    novo.muted = silenciada === telas[atual];
+    novo.muted = abaixada === telas[atual];
     if (comecou && novo.paused && !novo.ended) {
       const p = novo.play();
       if (p) p.catch(() => {});
@@ -819,7 +825,7 @@ function mostrar(n) {
   atual = n;
   const tela = telas[n];
   tela.classList.add('ativa');
-  silenciada = null;
+  abaixada = null;
   document.title = (n + 1) + '/' + telas.length + ' · ' + (tela.dataset.nome || '') + ' · Telão Turma 32';
   trocarMusica();
   if (editando) { selecionar(null); barraAtualizar(); }
@@ -861,11 +867,19 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'End') { e.preventDefault(); mostrar(telas.length - 1); }
   else if (k === 'b' || k === 'B' || k === '.') { e.preventDefault(); document.body.classList.toggle('preto'); }
   else if (k === 'f' || k === 'F' || k === 'F5') { e.preventDefault(); telaCheia(); }
-  // Stop this screen's song (or its video's sound), or bring it back.
+  // Turn this screen's song down (or its video's sound off), or back up.
   else if (['m', 'M', 'Pause', 'MediaPlayPause', 'MediaStop'].includes(k)) {
     e.preventDefault();
-    silenciada = silenciada === telas[atual] ? null : telas[atual];
-    trocarMusica();
+    const musica = audioDe(telas[atual]);
+    if (tocando && !tocando.paused) {
+      abaixada = abaixada === telas[atual] ? null : telas[atual];
+      rampa(tocando, abaixada ? BAIXO : 1);
+    } else if (musica) {
+      // The song had ended: from the start again, loud.
+      abaixada = null;
+      if (comecou && !editando) { tocar(musica); tocando = musica; }
+    } else abaixada = abaixada === telas[atual] ? null : telas[atual];
+    trocarVideo();
   }
 });
 mostrar(0);
@@ -918,12 +932,13 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    MÚSICAS: na descida da escada, a tela de cada formando (ou grupo) toca
    sozinha a música que ele escolheu, já no trecho certo; ao passar para a
    próxima tela, a música abaixa e para. Deixem o som do computador ligado
-   na mesa de som. As músicas só estão neste arquivo.
-   SILÊNCIO ENTRE AS MÚSICAS: na tela de um formando com a música tocando,
-   o primeiro "próxima" (clique, seta →, espaço ou o passador) só abaixa e
-   para a música; a tela continua, em silêncio, para a apresentadora ler.
-   O segundo "próxima" passa para o próximo formando, e a música dele toca.
-   (Se pararem uma música sem querer, a tecla M traz de volta.)
+   na mesa de som. (As músicas também estão soltas na pasta "musicas".)
+   MÚSICA BAIXINHA PARA A APRESENTADORA: na tela de um formando com a música
+   tocando, o primeiro "próxima" (clique, seta →, espaço ou o passador) só
+   abaixa a música, devagar, até ficar bem baixinha, e ela continua tocando
+   assim; a tela continua, para a apresentadora ler por cima. O segundo
+   "próxima" passa para o próximo formando, e a música dele toca alta.
+   (Se abaixarem uma música sem querer, a tecla M sobe de novo.)
    Na última tela ele fica parado: não fecha nem volta sozinho.
 
 ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
