@@ -78,6 +78,10 @@ const ENTRADA = 2.5;
 const CICLO = 8;
 /** How many loops each video holds after the entrance (~1 minute). */
 const VOLTAS = 7;
+/** When this package was made (São Paulo time), shown in the help and LEIA-ME, so whoever opens it can tell an old copy from the new one. */
+const VERSAO = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+}).format(new Date()).replace(',', ' às');
 
 // Everything inside the files: the program has to work on any computer,
 // offline, with no font installed.
@@ -641,7 +645,7 @@ ${musicas()}
 ${videos()}
 </div>
 <div id="ajuda"><div>
-  <h2>Telão · Turma 32</h2>
+  <h2>Telão · Turma 32 <small style="font-size:18px;font-weight:normal;color:#8e8e93">versão de ${VERSAO}</small></h2>
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
@@ -688,12 +692,18 @@ encaixar();
  * there's silence for the presenter to read; the next one goes on, and the
  * new screen plays its own song.
  */
+let silenciouEm = 0;
 function avancar() {
   if (tocando && !tocando.paused && silenciada !== telas[atual]) {
     silenciada = telas[atual];
+    silenciouEm = Date.now();
     trocarMusica();
     return;
   }
+  // A "next" right after the silence is the same press arriving twice (a
+  // key held down, a clicker or keyboard that sends it double): ignored, so
+  // the silence isn't skipped. A real second press comes later than this.
+  if (silenciada === telas[atual] && Date.now() - silenciouEm < 700) return;
   mostrar(atual + 1);
 }
 
@@ -841,8 +851,9 @@ document.addEventListener('keydown', (e) => {
   if (/^[0-9]$/.test(k)) { digitado = (digitado + k).slice(-2); return; }
   if (k === 'Enter' && digitado) { e.preventDefault(); mostrar(Number(digitado) - 1); digitado = ''; return; }
   digitado = '';
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); avancar(); }
-  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); mostrar(atual - 1); }
+  // A key held down repeats: only the press itself counts, one screen at a time.
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); if (!e.repeat) avancar(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); if (!e.repeat) mostrar(atual - 1); }
   else if (k === 'Home') { e.preventDefault(); mostrar(0); }
   else if (k === 'End') { e.preventDefault(); mostrar(telas.length - 1); }
   else if (k === 'b' || k === 'B' || k === '.') { e.preventDefault(); document.body.classList.toggle('preto'); }
@@ -886,6 +897,7 @@ function leiaMe() {
   const linhas = LISTA.map((t, i) => `  ${String(i + 1).padStart(2, ' ')}. ${t.momento ? `${t.nome.padEnd(48)}${t.momento}` : t.nome}`);
   return `TELÃO DA FORMATURA · TURMA 32 · COLÉGIO EME
 ============================================
+Versão de ${VERSAO} (aparece também na ajuda do programa, tecla H).
 
 Aqui estão as ${LISTA.length} telas da formatura, na ordem em que entram.
 ${textoDoVideo()}
