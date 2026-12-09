@@ -689,7 +689,7 @@ ${videos()}
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
   <b>Próxima tela:</b> clique, espaço, seta → ou o passador de slides<br>
   <b>Voltar:</b> seta ← <br>
-  <b>Música:</b> toca sozinha na tela de cada formando. Na tela de um formando, o primeiro → abaixa a música até ficar bem baixinha (a tela fica); o segundo → passa para a próxima, que toca a dela<br>
+  <b>Música:</b> toca sozinha na tela de cada formando. Na tela de um formando, o primeiro → abaixa a música até ficar bem baixinha e o texto some (fica só o fundo); o segundo → passa para a próxima, que toca a dela<br>
   <b>Vídeo:</b> toca sozinho, com som, na tela dele<br>
   <b>Tela preta:</b> tecla B (aperte de novo para voltar) · <b>Música alta de novo:</b> tecla M<br>
   <b>Primeira tela:</b> tecla Home<br>
@@ -732,8 +732,8 @@ encaixar();
 /**
  * Next (click, arrow, space, the clicker). On a graduate's screen whose song
  * is playing loud, the first "next" only fades the song down to very low
- * (it keeps playing, under the presenter's voice), the screen staying; the
- * next one goes on, the low song fades out and the new screen plays its own.
+ * (it keeps playing, under the presenter's voice) and fades the screen out
+ * to the plain background (esmaecer); the next one goes on, the low song fades out and the new screen plays its own.
  */
 let abaixouEm = 0;
 function avancar() {
@@ -741,6 +741,7 @@ function avancar() {
     abaixada = telas[atual];
     abaixouEm = Date.now();
     rampa(tocando, BAIXO);
+    esmaecer(telas[atual], 0, APAGA);
     return;
   }
   // A "next" right after the song went down is the same press arriving
@@ -809,7 +810,12 @@ function trocarMusica() {
 // stops it. If the file isn't next to the program, the screen shows its
 // slide and the help box says so; dragging the video onto the window works too.
 // The passage between screens, in ms (see passar below).
-const SAIDA = 600, PAUSA = 150, ENTRA = 700;
+const SAIDA = 350, PAUSA = 80, ENTRA = 400;
+// On a graduate's screen, the press that turns the song down also fades the
+// screen out to the background, over this many ms, so the presenter reads the
+// next name over the plain background; the next press brings the next screen
+// straight in.
+const APAGA = 1500;
 let passando = null;
 const listaDeVideos = [...document.querySelectorAll('#videos video')];
 function videoDe(tela) {
@@ -897,6 +903,9 @@ function passar(antes, depois) {
     depois.classList.add('ativa');
     return;
   }
+  // what leaves is already gone (the song's press faded it out): the new
+  // screen comes in at once over the background
+  const espera = saem.some((t) => agora.get(t) > 0.02) ? SAIDA + PAUSA : 0;
   saem.forEach((t) => {
     const a = t.animate([{ opacity: agora.get(t) }, { opacity: 0 }], { duration: SAIDA, easing: 'ease-in-out', fill: 'forwards' });
     a.onfinish = () => { t.classList.remove('ativa'); a.cancel(); };
@@ -904,9 +913,17 @@ function passar(antes, depois) {
   });
   const ja = agora.get(depois) || 0;
   depois.classList.add('ativa');
-  const b = depois.animate([{ opacity: ja }, { opacity: 1 }], { duration: ENTRA, delay: SAIDA + PAUSA, easing: 'ease-in-out', fill: 'backwards' });
+  const b = depois.animate([{ opacity: ja }, { opacity: 1 }], { duration: ENTRA, delay: espera, easing: 'ease-in-out', fill: 'backwards' });
   b.onfinish = () => { passagem = passagem.filter((x) => x !== b); };
   passagem.push(b);
+}
+
+/** Fades the screen on show to opacity alvo (0: only the background), staying on it. */
+function esmaecer(tela, alvo, ms) {
+  if (!tela || editando) return;
+  const de = +getComputedStyle(tela).opacity;
+  passagem = passagem.filter((a) => (a.effect.target === tela ? (a.cancel(), false) : true));
+  passagem.push(tela.animate([{ opacity: de }, { opacity: alvo }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }));
 }
 
 function mostrar(n) {
@@ -1139,9 +1156,11 @@ document.addEventListener('keydown', (e) => {
     if (tocando && !tocando.paused) {
       abaixada = abaixada === telas[atual] ? null : telas[atual];
       rampa(tocando, abaixada ? BAIXO : 1);
+      esmaecer(telas[atual], abaixada ? 0 : 1, abaixada ? APAGA : ENTRA);
     } else if (musica) {
-      // The song had ended: from the start again, loud.
+      // The song had ended: from the start again, loud, the screen back.
       abaixada = null;
+      esmaecer(telas[atual], 1, ENTRA);
       if (comecou && !editando) { tocar(musica); tocando = musica; }
     } else abaixada = abaixada === telas[atual] ? null : telas[atual];
     trocarVideo();
@@ -1204,9 +1223,10 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    MÚSICA BAIXINHA PARA A APRESENTADORA: na tela de um formando com a música
    tocando, o primeiro "próxima" (clique, seta →, espaço ou o passador) só
    abaixa a música, devagar, até ficar bem baixinha, e ela continua tocando
-   assim; a tela continua, para a apresentadora ler por cima. O segundo
-   "próxima" passa para o próximo formando, e a música dele toca alta.
-   (Se abaixarem uma música sem querer, a tecla M sobe de novo.)
+   assim; ao mesmo tempo o texto da tela some e fica só o fundo, para a
+   apresentadora ler o nome do próximo. O segundo "próxima" mostra o próximo
+   formando, e a música dele toca alta.
+   (Se abaixarem uma música sem querer, a tecla M sobe ela e a tela de novo.)
    Na última tela ele fica parado: não fecha nem volta sozinho.
 
 ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
