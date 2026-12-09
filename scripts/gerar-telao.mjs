@@ -461,7 +461,7 @@ function salvar() {
   const copia = document.documentElement.cloneNode(true);
   copia.querySelector('#editor') && copia.querySelector('#editor').remove();
   copia.querySelector('body').classList.remove('editando', 'preto');
-  copia.querySelectorAll('#palco .tela').forEach((t) => t.classList.remove('ativa', 'visivel', 'sem-fade'));
+  copia.querySelectorAll('#palco .tela').forEach((t) => t.classList.remove('ativa', 'visivel', 'sem-fade', 'tem-video'));
   copia.querySelectorAll('.selecionada').forEach((p) => p.classList.remove('selecionada'));
   copia.querySelectorAll('[contenteditable]').forEach((p) => p.removeAttribute('contenteditable'));
   copia.querySelectorAll('#musicas audio').forEach((a) => a.removeAttribute('style'));
@@ -633,6 +633,10 @@ function programa() {
   #fundo { position: absolute; inset: 0; background: #000 center/cover no-repeat; }
   #videos video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; z-index: 1; }
   #videos video.ativo:not(.falta) { display: block; }
+  /* when the video is there, its screen's slide stays hidden (only the
+     background under the fading video), so the slide before it doesn't come
+     back for a moment; without the video the slide shows as usual */
+  body:not(.editando) #palco .tela.tem-video .arte { visibility: hidden; }
   body.preto #videos, body.editando #videos { display: none; }
   #aviso-video, #aviso-som { display: none; margin: 18px 0 0; color: #ff8a80; }
   body.preto #palco { visibility: hidden; }
@@ -868,9 +872,13 @@ function avisarVideo() {
       '" na mesma pasta deste programa (ou arraste o vídeo para esta janela).';
   }).join(' ');
 }
+function marcarVideo(v) {
+  const ok = !v.classList.contains('falta') && v.readyState >= 2;
+  telas.filter((t) => t.dataset.video === v.dataset.arquivo).forEach((t) => t.classList.toggle('tem-video', ok));
+}
 listaDeVideos.forEach((v) => {
-  v.addEventListener('error', () => { v.classList.add('falta'); avisarVideo(); });
-  v.addEventListener('loadeddata', () => { v.classList.remove('falta'); avisarVideo(); });
+  v.addEventListener('error', () => { v.classList.add('falta'); marcarVideo(v); avisarVideo(); });
+  v.addEventListener('loadeddata', () => { v.classList.remove('falta'); marcarVideo(v); avisarVideo(); });
 });
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => {
