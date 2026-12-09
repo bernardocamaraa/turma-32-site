@@ -468,8 +468,11 @@ function salvar() {
   });
   const aviso = copia.querySelector('#aviso-video');
   if (aviso) { aviso.removeAttribute('style'); aviso.textContent = ''; }
+  const avisoSom = copia.querySelector('#aviso-som');
+  if (avisoSom) { avisoSom.removeAttribute('style'); avisoSom.textContent = ''; }
   copia.querySelector('#palco').removeAttribute('style');
   copia.querySelector('#ajuda').removeAttribute('style');
+  if (copia.querySelector('#config')) copia.querySelector('#config').removeAttribute('style');
   copia.querySelector('title').textContent = 'Telão · Turma 32';
   const html = '<!doctype html>\\n' + copia.outerHTML;
   const a = document.createElement('a');
@@ -626,7 +629,7 @@ function programa() {
   #videos video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: none; z-index: 1; }
   #videos video.ativo:not(.falta) { display: block; }
   body.preto #videos, body.editando #videos { display: none; }
-  #aviso-video { display: none; margin: 18px 0 0; color: #ff8a80; }
+  #aviso-video, #aviso-som { display: none; margin: 18px 0 0; color: #ff8a80; }
   body.preto #palco { visibility: hidden; }
   ${ESTILO}
   #ajuda { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.82);
@@ -635,6 +638,21 @@ function programa() {
   #ajuda h2 { margin: 0 0 12px; font-size: 34px; color: #fff; }
   #ajuda b { color: #fff; }
   #ajuda p.comecar { margin: 22px 0 0; font-size: 26px; font-weight: bold; }
+  #ajuda button, #config button, #config select { font: 20px Arial, sans-serif; color: #fff; background: #2c2c2e; border: 1px solid #48484a;
+           border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+  #ajuda button:hover, #config button:hover { background: #3a3a3c; }
+  #config { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.88);
+            color: #f5f5f7; font: 20px/1.45 Arial, sans-serif; cursor: default; z-index: 3; }
+  #config > div { width: 760px; max-width: 94vw; padding: 34px 40px; border: 1px solid #3a3a3c; border-radius: 22px; background: #111113; }
+  #config h2 { margin: 0 0 6px; font-size: 30px; color: #fff; }
+  #config h3 { margin: 22px 0 8px; font-size: 22px; color: #fff; }
+  #config p { margin: 6px 0; color: #c7c7cc; }
+  #config .opcoes { display: flex; flex-direction: column; gap: 8px; }
+  #config .opcoes button { text-align: left; }
+  #config .opcoes button.escolhido { border-color: #0a84ff; background: #0a2a4a; }
+  #config select { width: 100%; padding: 10px 12px; }
+  #config .linha { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  #config .fechar { margin-top: 26px; text-align: right; }
   ${EDITOR_CSS}
 </style></head><body>
 <div id="palco">
@@ -646,6 +664,20 @@ ${musicas()}
 <div id="videos">
 ${videos()}
 </div>
+<div id="config"><div>
+  <h2>Monitor e saída de som</h2>
+  <p>O que escolher aqui fica guardado neste computador.</p>
+  <h3>Em qual monitor o telão passa</h3>
+  <div class="opcoes" id="c-monitores"></div>
+  <h3>Por onde sai o som (músicas e vídeo)</h3>
+  <select id="c-som"></select>
+  <div class="linha">
+    <button id="c-testar">▶ Testar o som</button>
+    <button id="c-nomes" style="display:none">Mostrar os nomes dos aparelhos</button>
+  </div>
+  <p id="c-som-aviso"></p>
+  <div class="fechar"><button id="c-fechar">Fechar (Esc)</button></div>
+</div></div>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32 <small style="font-size:18px;font-weight:normal;color:#8e8e93">versão de ${VERSAO}</small></h2>
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
@@ -656,8 +688,11 @@ ${videos()}
   <b>Tela preta:</b> tecla B (aperte de novo para voltar) · <b>Música alta de novo:</b> tecla M<br>
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
+  <b>Escolher o monitor e a saída de som:</b> tecla C<br>
   <b>Editar as telas:</b> Shift + E
   <p id="aviso-video"></p>
+  <p id="aviso-som"></p>
+  <p style="margin:18px 0 0"><button id="abrir-config">Escolher monitor e saída de som</button></p>
   <p class="comecar">Clique em qualquer lugar para começar em tela cheia.</p>
 </div></div>
 <script>
@@ -831,16 +866,184 @@ function mostrar(n) {
   if (editando) { selecionar(null); barraAtualizar(); }
 }
 
-function telaCheia() {
-  const el = document.documentElement;
-  if (document.fullscreenElement) return;
-  (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+// Monitor and sound output (C, or the button in the help): which screen the
+// program goes full screen on (Chrome/Edge: Window Management API) and which
+// sound device plays the songs and the video (setSinkId). Both are kept in
+// this computer's browser, so the next time it opens it goes the same way.
+const config = document.getElementById('config');
+const guardado = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+function guardar(k, v) {
+  try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {}
+}
+const configAberta = () => config.style.display === 'flex';
+const idDoMonitor = (m) => (m.label || '') + '|' + m.left + '|' + m.top;
+const nomeDoMonitor = (m, i) => (m.label || 'Monitor ' + (i + 1)) + ' · ' + m.width + '×' + m.height + (m.isPrimary ? ' · principal' : '');
+
+async function permissaoDeMonitores() {
+  for (const name of ['window-management', 'window-placement']) {
+    try { return (await navigator.permissions.query({ name })).state; } catch (e) {}
+  }
+  return 'prompt';
+}
+/** The monitor chosen before, if the browser still lets the program see the monitors without asking. */
+async function monitorGuardado() {
+  const id = guardado('telao-monitor');
+  if (!id || !('getScreenDetails' in window) || (await permissaoDeMonitores()) !== 'granted') return null;
+  try {
+    const telasDoPc = (await getScreenDetails()).screens;
+    return telasDoPc.find((m) => idDoMonitor(m) === id) || telasDoPc.find((m) => m.label && m.label === id.split('|')[0]) || null;
+  } catch (e) { return null; }
+}
+async function listarMonitores() {
+  const lista = document.getElementById('c-monitores');
+  const texto = (t) => { const p = document.createElement('p'); p.textContent = t; lista.append(p); };
+  lista.textContent = '';
+  if (!('getScreenDetails' in window)) {
+    texto('Este navegador não deixa escolher daqui (use o Chrome ou o Edge para isso). Outro jeito: arraste esta janela para o monitor do telão (ou Windows + Shift + seta) e aperte F para a tela cheia.');
+    return;
+  }
+  let detalhes;
+  try { detalhes = await getScreenDetails(); } catch (e) {
+    texto('O navegador não deixou ver os monitores. Clique no cadeado ao lado do endereço, permita "Gerenciamento de janelas" e abra esta janela de novo (tecla C).');
+    return;
+  }
+  const escolhido = guardado('telao-monitor');
+  detalhes.screens.forEach((m, i) => {
+    const b = document.createElement('button');
+    b.textContent = nomeDoMonitor(m, i) + (m === detalhes.currentScreen ? ' · onde esta janela está' : '');
+    if (idDoMonitor(m) === escolhido) b.classList.add('escolhido');
+    b.onclick = async () => {
+      guardar('telao-monitor', idDoMonitor(m));
+      fecharConfig();
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      document.documentElement.requestFullscreen({ screen: m }).catch(() => {});
+      comecar(true);
+    };
+    lista.append(b);
+  });
+  if (detalhes.screens.length < 2) texto('Só um monitor ligado agora. Ligue o telão (cabo HDMI) e abra esta janela de novo.');
 }
 
-function comecar() {
-  if (ajuda.style.display === 'none') return false;
+const midias = () => [...document.querySelectorAll('#musicas audio, #videos video'), bipe];
+const podeEscolherSom = !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices && HTMLMediaElement.prototype.setSinkId);
+/** A short beep, made here, to try the sound output. */
+const bipe = new Audio((() => {
+  const taxa = 44100, n = Math.floor(taxa * 0.7), dados = new DataView(new ArrayBuffer(44 + n * 2));
+  const txt = (o, t) => [...t].forEach((c, i) => dados.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, 'RIFF'); dados.setUint32(4, 36 + n * 2, true); txt(8, 'WAVEfmt '); dados.setUint32(16, 16, true);
+  dados.setUint16(20, 1, true); dados.setUint16(22, 1, true); dados.setUint32(24, taxa, true); dados.setUint32(28, taxa * 2, true);
+  dados.setUint16(32, 2, true); dados.setUint16(34, 16, true); txt(36, 'data'); dados.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const env = Math.min(1, i / 2000, (n - i) / 6000);
+    dados.setInt16(44 + i * 2, Math.sin((2 * Math.PI * 660 * i) / taxa) * 12000 * env, true);
+  }
+  return URL.createObjectURL(new Blob([dados], { type: 'audio/wav' }));
+})());
+async function aplicarSaida(id) {
+  let ok = true;
+  for (const m of midias()) {
+    try { await m.setSinkId(id || ''); } catch (e) { ok = false; }
+  }
+  return ok;
+}
+async function listarSaidas() {
+  const sel = document.getElementById('c-som');
+  const aviso = document.getElementById('c-som-aviso');
+  aviso.textContent = '';
+  sel.textContent = '';
+  const opcao = (valor, texto) => { const o = document.createElement('option'); o.value = valor; o.textContent = texto; sel.append(o); };
+  opcao('', 'A saída padrão do Windows (a mesma do resto do computador)');
+  if (!podeEscolherSom) {
+    sel.disabled = true;
+    aviso.textContent = 'Este navegador não deixa escolher daqui (use o Chrome ou o Edge). Outro jeito: escolha a saída no ícone de som do Windows, perto do relógio.';
+    return;
+  }
+  const aparelhos = (await navigator.mediaDevices.enumerateDevices())
+    .filter((d) => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+  aparelhos.forEach((d, i) => opcao(d.deviceId, d.label || 'Aparelho de som ' + (i + 1)));
+  const semNomes = !aparelhos.length || aparelhos.some((d) => !d.label);
+  document.getElementById('c-nomes').style.display = semNomes ? '' : 'none';
+  if (semNomes) aviso.textContent = 'Para ver os aparelhos (mesa de som, HDMI, caixa...), clique em "Mostrar os nomes dos aparelhos" e permita: o navegador pede o microfone só para mostrar os nomes, nada é gravado.';
+  const certo = await saidaGuardada();
+  sel.value = certo || '';
+  const nome = guardado('telao-som-nome');
+  if (nome && !certo && !semNomes) aviso.textContent = 'A saída escolhida antes ("' + nome + '") não está ligada agora: o som sai pela padrão.';
+}
+/**
+ * The output chosen before, as this browser names it now: the ids of sound
+ * devices can change from one opening to the next, so it's found again by
+ * its name (which the browser only shows once the names were allowed).
+ */
+async function saidaGuardada() {
+  const id = guardado('telao-som');
+  const nome = guardado('telao-som-nome');
+  if (!id && !nome) return '';
+  const aparelhos = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+  const achado = aparelhos.find((d) => d.deviceId === id) || aparelhos.find((d) => nome && d.label === nome);
+  return achado ? achado.deviceId : '';
+}
+/** At the start: the output chosen before, or a warning in the help that it isn't being used. */
+async function retomarSaida() {
+  const nome = guardado('telao-som-nome');
+  if (!podeEscolherSom || !nome) return;
+  const id = await saidaGuardada();
+  const ok = id && (await aplicarSaida(id));
+  if (!ok) {
+    aplicarSaida('');
+    const aviso = document.getElementById('aviso-som');
+    aviso.style.display = 'block';
+    aviso.textContent = '⚠ O som vai sair pela saída padrão do Windows, não por "' + nome +
+      '" (escolhida antes). Para usar ' + nome + ', aperte C e escolha de novo.';
+  }
+}
+document.getElementById('c-som').addEventListener('change', async (e) => {
+  const id = e.target.value;
+  const ok = await aplicarSaida(id);
+  guardar('telao-som', ok ? id : '');
+  guardar('telao-som-nome', ok && id ? e.target.selectedOptions[0].textContent : '');
+  document.getElementById('aviso-som').style.display = 'none';
+  document.getElementById('c-som-aviso').textContent = ok ? (id ? 'Pronto: o som sai por aqui.' : 'Pronto: o som sai pela saída padrão.') : 'Não deu para usar esse aparelho; o som continua na saída padrão.';
+  if (!ok) { e.target.value = ''; aplicarSaida(''); }
+});
+document.getElementById('c-nomes').addEventListener('click', async () => {
+  try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); } catch (e) {}
+  listarSaidas();
+});
+document.getElementById('c-testar').addEventListener('click', () => {
+  bipe.currentTime = 0;
+  const p = bipe.play();
+  if (p) p.catch(() => {});
+});
+async function abrirConfig() {
+  config.style.display = 'flex';
   ajuda.style.display = 'none';
-  telaCheia();
+  await Promise.all([listarMonitores(), listarSaidas()]);
+}
+function fecharConfig() { config.style.display = 'none'; }
+config.addEventListener('click', (e) => e.stopPropagation());
+document.getElementById('c-fechar').addEventListener('click', fecharConfig);
+document.getElementById('abrir-config').addEventListener('click', (e) => { e.stopPropagation(); abrirConfig(); });
+// The output chosen before, from the start.
+retomarSaida();
+
+/** Full screen, on the monitor chosen before if there is one. */
+async function telaCheia() {
+  const el = document.documentElement;
+  if (document.fullscreenElement) return;
+  const monitor = await monitorGuardado();
+  if (monitor && el.requestFullscreen) { el.requestFullscreen({ screen: monitor }).catch(() => {}); return; }
+  const p = (el.requestFullscreen || el.webkitRequestFullscreen || function () {}).call(el);
+  if (p && p.catch) p.catch(() => {});
+}
+
+/**
+ * The first click or key: hides the help, goes full screen and lets the
+ * music play. Later, a click or key just hides the help if it's showing.
+ */
+function comecar(jaEmTelaCheia) {
+  if (comecou && ajuda.style.display === 'none') return false;
+  ajuda.style.display = 'none';
+  if (!jaEmTelaCheia) telaCheia();
   comecou = true;
   trocarMusica();
   return true;
@@ -855,6 +1058,11 @@ document.addEventListener('keydown', (e) => {
   // Shift+E, so the technician can't open it by accident on the night.
   if (k === 'E' && e.shiftKey) { e.preventDefault(); alternarEdicao(); return; }
   if (k === 'h' || k === 'H' || k === 'F1') { e.preventDefault(); ajuda.style.display = ajuda.style.display === 'none' ? 'flex' : 'none'; return; }
+  if (configAberta()) {
+    if (k === 'Escape' || k === 'c' || k === 'C') { e.preventDefault(); fecharConfig(); }
+    return;
+  }
+  if (k === 'c' || k === 'C') { e.preventDefault(); abrirConfig(); return; }
   if (k === 'Escape') return;
   if (comecar() && (k === ' ' || k === 'Enter')) { e.preventDefault(); return; }
   if (/^[0-9]$/.test(k)) { digitado = (digitado + k).slice(-2); return; }
@@ -929,6 +1137,9 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
      Primeira tela ..... Home       Última tela ... End
      Ir para uma tela .. digite o número e Enter (ex.: 1 1 Enter = tela 11)
      Ajuda ............. H          Sair da tela cheia ... Esc
+     Monitor e som ..... tecla C (ou o botão na ajuda): escolhe em qual
+                         monitor o telão passa e por onde sai o som
+                         (mesa de som, HDMI...). Fica guardado no computador.
    MÚSICAS: na descida da escada, a tela de cada formando (ou grupo) toca
    sozinha a música que ele escolheu, já no trecho certo; ao passar para a
    próxima tela, a música abaixa e para. Deixem o som do computador ligado
@@ -993,7 +1204,7 @@ const navegador = await chromium.launch(process.env.CHROMIUM_PATH ? { executable
 const pagina = await navegador.newPage({ viewport: { width: LARGURA, height: ALTURA } });
 await pagina.goto(pathToFileURL(join(saida, 'ABRIR O TELÃO.html')).href, { waitUntil: 'load' });
 await pagina.evaluate(() => document.fonts.ready);
-await pagina.addStyleTag({ content: '#ajuda, #editor, #videos { display: none !important; }' });
+await pagina.addStyleTag({ content: '#ajuda, #editor, #videos, #config { display: none !important; }' });
 await pagina.evaluate(() => { comecou = false; });
 LISTA = await pagina.evaluate(() =>
   telas.map((t) => ({ nome: t.dataset.nome || 'Tela', momento: t.dataset.momento || '', video: t.dataset.video || '', musica: t.dataset.musica || '' })),
