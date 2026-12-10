@@ -92,6 +92,19 @@ const VERSAO = new Intl.DateTimeFormat('pt-BR', {
 // Everything inside the files: the program has to work on any computer,
 // offline, with no font installed.
 const base64 = (caminho) => readFileSync(caminho).toString('base64');
+
+// Two computers (one for the screens, one for the sound) talk through the
+// site's own Supabase project (Realtime broadcast). Both values are public:
+// the anon key already ships in the site's browser bundle (see middleware.ts).
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://zfwifcvvhfanheuxdjxs.supabase.co';
+const SUPABASE_CHAVE =
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inpmd2lmY3Z2aGZhbmhldXhkanhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg1NTYyOTMsImV4cCI6MjEwNDEzMjI5M30.2BmTyszmmvOqBAD4LCvcsbyqwURKI-9EwW8NAh-23SM';
+/** The Supabase client, inside the program like everything else (it opens with no internet; only the link needs it). */
+const SUPABASE_JS = readFileSync(createRequire(import.meta.url).resolve('@supabase/supabase-js/dist/umd/supabase.js'), 'utf8')
+  .replace(/<\/script/gi, '<\\/script');
+/** The code that pairs the two computers: new for each package, so a copy at home never talks to the one at the party. */
+const CODIGO = String(1000 + Math.floor(Math.random() * 9000));
 const asset = (nome) => `data:image/png;base64,${base64(join(raiz, 'public', 'assets', nome))}`;
 const LOGO = asset('logo-32.png');
 /** The logo's width / height, read from its PNG header. */
@@ -474,6 +487,11 @@ function salvar() {
   if (aviso) { aviso.removeAttribute('style'); aviso.textContent = ''; }
   const avisoSom = copia.querySelector('#aviso-som');
   if (avisoSom) { avisoSom.removeAttribute('style'); avisoSom.textContent = ''; }
+  ['#aviso-ligacao', '#ligacao', '#c-ligacao', '#c-modos'].forEach((q) => {
+    const el = copia.querySelector(q);
+    if (el) { el.removeAttribute('style'); el.className = ''; el.textContent = ''; }
+  });
+  copia.querySelector('body').classList.remove('modo-som', 'config-aberta');
   copia.querySelector('#palco').removeAttribute('style');
   copia.querySelector('#ajuda').removeAttribute('style');
   if (copia.querySelector('#config')) copia.querySelector('#config').removeAttribute('style');
@@ -654,7 +672,7 @@ function programa() {
   #ajuda button:hover, #config button:hover { background: #3a3a3c; }
   #config { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.88);
             color: #f5f5f7; font: 20px/1.45 Arial, sans-serif; cursor: default; z-index: 3; }
-  #config > div { width: 760px; max-width: 94vw; padding: 34px 40px; border: 1px solid #3a3a3c; border-radius: 22px; background: #111113; }
+  #config > div { width: 760px; max-width: 94vw; max-height: 92vh; overflow: auto; box-sizing: border-box; padding: 34px 40px; border: 1px solid #3a3a3c; border-radius: 22px; background: #111113; }
   #config h2 { margin: 0 0 6px; font-size: 30px; color: #fff; }
   #config h3 { margin: 22px 0 8px; font-size: 22px; color: #fff; }
   #config p { margin: 6px 0; color: #c7c7cc; }
@@ -664,6 +682,17 @@ function programa() {
   #config select { width: 100%; padding: 10px 12px; }
   #config .linha { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
   #config .fechar { margin-top: 26px; text-align: right; }
+  #config input { font: 22px Arial, sans-serif; color: #fff; background: #2c2c2e; border: 1px solid #48484a; border-radius: 10px; padding: 8px 12px; width: 140px; letter-spacing: 3px; }
+  #c-ligacao, #aviso-ligacao { color: #ffd84a; }
+  #c-ligacao.ok, #aviso-ligacao.ok { color: #7ee787; }
+  #aviso-ligacao { display: none; margin: 18px 0 0; }
+  /* the sound computer shows, in a corner, what it is following (nobody sees that screen) */
+  #ligacao { display: none; position: fixed; left: 18px; bottom: 18px; z-index: 3; max-width: 70vw; padding: 12px 18px; border-radius: 14px;
+             background: rgba(17,17,19,.92); border: 1px solid #3a3a3c; color: #ffd84a; font: 20px/1.4 Arial, sans-serif; }
+  #ligacao.ok { color: #7ee787; }
+  body.modo-som #ligacao { display: block; }
+  body.modo-som.config-aberta #ligacao { display: none; }
+  body.modo-som { cursor: default; }
   ${EDITOR_CSS}
 </style></head><body>
 <div id="palco">
@@ -677,7 +706,7 @@ ${musicas()}
 ${videos()}
 </div>
 <div id="config"><div>
-  <h2>Monitor e saída de som</h2>
+  <h2>Monitor, som e dois computadores</h2>
   <p>O que escolher aqui fica guardado neste computador.</p>
   <h3>Em qual monitor o telão passa</h3>
   <div class="opcoes" id="c-monitores"></div>
@@ -688,8 +717,14 @@ ${videos()}
     <button id="c-nomes" style="display:none">Mostrar os nomes dos aparelhos</button>
   </div>
   <p id="c-som-aviso"></p>
+  <h3>Dois computadores (a tela num, o som no outro)</h3>
+  <p>Se a casa usa um computador para o telão e outro para o som: abra este mesmo arquivo nos dois, escolha aqui o papel de cada um e deixe os dois com o mesmo código. Os dois precisam de internet.</p>
+  <div class="opcoes" id="c-modos"></div>
+  <div class="linha" style="align-items:center"><span>Código da ligação:</span> <input id="c-codigo" maxlength="8" inputmode="numeric" autocomplete="off"></div>
+  <p id="c-ligacao"></p>
   <div class="fechar"><button id="c-fechar">Fechar (Esc)</button></div>
 </div></div>
+<div id="ligacao"></div>
 <div id="ajuda"><div>
   <h2>Telão · Turma 32 <small style="font-size:18px;font-weight:normal;color:#8e8e93">versão de ${VERSAO}</small></h2>
   São <span id="quantas"></span> telas, na ordem em que entram.<br>
@@ -701,12 +736,15 @@ ${videos()}
   <b>Primeira tela:</b> tecla Home<br>
   <b>Ver esta ajuda:</b> tecla H · <b>Sair da tela cheia:</b> Esc<br>
   <b>Escolher o monitor e a saída de som:</b> tecla C<br>
+  <b>Dois computadores (o telão num, o som no outro):</b> tecla C<br>
   <b>Editar as telas:</b> Shift + E
   <p id="aviso-video"></p>
   <p id="aviso-som"></p>
-  <p style="margin:18px 0 0"><button id="abrir-config">Escolher monitor e saída de som</button></p>
+  <p id="aviso-ligacao"></p>
+  <p style="margin:18px 0 0"><button id="abrir-config">Escolher monitor, som e dois computadores</button></p>
   <p class="comecar">Clique em qualquer lugar para começar em tela cheia.</p>
 </div></div>
+<script>${SUPABASE_JS}</script>
 <script>
 const palco = document.getElementById('palco');
 let telas = [];
@@ -861,7 +899,7 @@ function trocarVideo() {
   }
   passando = novo;
   if (novo) {
-    novo.muted = abaixada === telas[atual];
+    novo.muted = semSom() || abaixada === telas[atual];
     if (comecou && !esperaVideo && novo.paused && !novo.ended) {
       const p = novo.play();
       if (p) p.catch(() => {});
@@ -1120,15 +1158,174 @@ document.getElementById('c-testar').addEventListener('click', () => {
 });
 async function abrirConfig() {
   config.style.display = 'flex';
+  document.body.classList.add('config-aberta');
   ajuda.style.display = 'none';
   await Promise.all([listarMonitores(), listarSaidas()]);
 }
-function fecharConfig() { config.style.display = 'none'; }
+function fecharConfig() { config.style.display = 'none'; document.body.classList.remove('config-aberta'); }
 config.addEventListener('click', (e) => e.stopPropagation());
 document.getElementById('c-fechar').addEventListener('click', fecharConfig);
 document.getElementById('abrir-config').addEventListener('click', (e) => { e.stopPropagation(); abrirConfig(); });
 // The output chosen before, from the start.
 retomarSaida();
+
+// Two computers: one shows the screens (TELA) and plays everything silently,
+// so it knows as always when a song is playing; the other (SOM) shows the same
+// screens and plays the sound, following the first. The screen computer sends
+// where it is (screen, song low or loud, black screen, where the song and the
+// video are) after every key and once a second, over the internet through the
+// class site's Supabase (Realtime broadcast, on a channel named by the code);
+// the sound computer answers every 2 s, so each one shows whether the other
+// is there. With no internet the sound computer keeps what it was playing and
+// catches up when the link comes back. "tudo" (the default): one computer, as
+// always, no internet used.
+const LIGACAO_URL = '${SUPABASE_URL}';
+const LIGACAO_CHAVE = '${SUPABASE_CHAVE}';
+const CODIGO_PADRAO = '${CODIGO}';
+var modo = ['tela', 'som'].includes(guardado('telao-modo')) ? guardado('telao-modo') : 'tudo';
+function semSom() { return modo === 'tela'; }
+const codigo = () => guardado('telao-codigo') || CODIGO_PADRAO;
+let cliente = null, canal = null, conectado = false, outroVistoEm = 0, outroComecou = false, outroTela = null;
+let toques = 0, toqueVisto = null, ultimoEstado = null;
+const MODOS = [
+  ['tudo', 'Um computador só: este faz a tela e o som'],
+  ['tela', 'Este é o computador do TELÃO (o som sai no outro computador)'],
+  ['som', 'Este é o computador do SOM (segue o computador do telão)'],
+];
+function aplicarModo() {
+  document.body.classList.toggle('modo-som', modo === 'som');
+  document.querySelectorAll('#musicas audio').forEach((a) => { a.muted = semSom(); });
+  trocarVideo();
+  ligar();
+  desenharModos();
+  desenharLigacao();
+}
+function ligar() {
+  if (canal && cliente) cliente.removeChannel(canal);
+  canal = null;
+  conectado = false;
+  outroVistoEm = 0;
+  toqueVisto = null;
+  if (modo === 'tudo' || !window.supabase) return;
+  if (!cliente) cliente = supabase.createClient(LIGACAO_URL, LIGACAO_CHAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  const meu = cliente.channel('telao32-' + codigo(), { config: { broadcast: { self: false } } });
+  canal = meu;
+  meu.on('broadcast', { event: 'estado' }, (m) => { if (canal === meu) receberEstado(m.payload); });
+  meu.on('broadcast', { event: 'oi' }, (m) => { if (canal === meu) receberOi(m.payload); });
+  meu.subscribe((estado) => {
+    if (canal !== meu) return;
+    conectado = estado === 'SUBSCRIBED';
+    if (conectado) { enviarEstado(); enviarOi(); }
+    desenharLigacao();
+  });
+}
+function mandar(evento, dados) {
+  if (!canal || !conectado) return;
+  const p = canal.send({ type: 'broadcast', event: evento, payload: dados });
+  if (p && p.catch) p.catch(() => {});
+}
+function enviarEstado() {
+  if (modo !== 'tela' || atual < 0) return;
+  mandar('estado', {
+    tela: atual, nome: telas[atual].dataset.nome || '', total: telas.length,
+    abaixada: abaixada === telas[atual], preto: document.body.classList.contains('preto'), toques,
+    musica: tocando && !tocando.paused ? tocando.currentTime : null,
+    video: passando && !passando.paused && !esperaVideo ? passando.currentTime : null,
+  });
+}
+function enviarOi() {
+  if (modo === 'som') mandar('oi', { comecou, tela: atual });
+}
+function receberOi(o) {
+  if (modo !== 'tela') return;
+  const novo = Date.now() - outroVistoEm > 4000;
+  outroVistoEm = Date.now();
+  outroComecou = !!o.comecou;
+  outroTela = o.tela;
+  if (novo || o.tela !== atual) enviarEstado();
+  desenharLigacao();
+}
+/** The sound computer: does what the screen computer did. */
+function receberEstado(e) {
+  if (modo !== 'som') return;
+  outroVistoEm = Date.now();
+  ultimoEstado = e;
+  if (!telas[e.tela] || e.total !== telas.length) { desenharLigacao(); return; }
+  if (e.tela !== atual) mostrar(e.tela);
+  document.body.classList.toggle('preto', !!e.preto);
+  const tela = telas[atual];
+  const musica = audioDe(tela);
+  // M on a song that had ended: it starts again
+  if (toqueVisto === null) toqueVisto = e.toques;
+  if (e.toques !== toqueVisto) {
+    toqueVisto = e.toques;
+    if (musica && comecou && !editando) { abaixada = null; esmaecer(tela, 1, ENTRA); tocar(musica); tocando = musica; }
+  }
+  // the song turned down (or back up)
+  if (e.abaixada !== (abaixada === tela)) {
+    abaixada = e.abaixada ? tela : null;
+    if (tocando && !tocando.paused) rampa(tocando, e.abaixada ? BAIXO : 1);
+    if (musica) esmaecer(tela, e.abaixada ? 0 : 1, e.abaixada ? APAGA : ENTRA);
+    trocarVideo();
+  }
+  // in time with the other computer
+  if (e.musica != null && tocando && !tocando.paused && Math.abs(tocando.currentTime - e.musica) > 1) tocando.currentTime = e.musica + 0.1;
+  if (e.video != null && passando && !passando.paused && Math.abs(passando.currentTime - e.video) > 0.3) passando.currentTime = e.video + 0.08;
+  desenharLigacao();
+}
+function desenharModos() {
+  const lista = document.getElementById('c-modos');
+  lista.textContent = '';
+  MODOS.forEach(([valor, texto]) => {
+    const b = document.createElement('button');
+    b.textContent = texto;
+    if (valor === modo) b.classList.add('escolhido');
+    b.onclick = () => { modo = valor; guardar('telao-modo', valor === 'tudo' ? '' : valor); aplicarModo(); };
+    lista.append(b);
+  });
+  const campo = document.getElementById('c-codigo');
+  if (document.activeElement !== campo) campo.value = codigo();
+}
+document.getElementById('c-codigo').addEventListener('input', (e) => {
+  const v = e.target.value.replace(/[^0-9]/g, '');
+  e.target.value = v;
+  if (v.length < 4) return;
+  guardar('telao-codigo', v === CODIGO_PADRAO ? '' : v);
+  ligar();
+  desenharLigacao();
+});
+/** What the link is doing, in words: in the C panel and the help (and, on the sound computer, in a corner). */
+function desenharLigacao() {
+  const visto = Date.now() - outroVistoEm < 5000;
+  let texto = '', ok = false;
+  if (modo === 'tela') {
+    if (!window.supabase) texto = 'Não deu para ligar os dois computadores neste navegador.';
+    else if (!conectado) texto = '⚠ Sem internet: procurando o computador do som... (código ' + codigo() + ')';
+    else if (!visto) texto = '⚠ Esperando o computador do som (abra o programa nele, aperte C, escolha "computador do SOM" e o código ' + codigo() + ').';
+    else if (!outroComecou) texto = '⚠ O computador do som está ligado, mas falta clicar uma vez na janela dele (o navegador só toca som depois de um clique).';
+    else { texto = '✓ Computador do som ligado e seguindo este (código ' + codigo() + '). As músicas e o som do vídeo saem por ele.'; ok = true; }
+  } else if (modo === 'som') {
+    const e = ultimoEstado;
+    if (!window.supabase) texto = 'Não deu para ligar os dois computadores neste navegador.';
+    else if (!conectado) texto = '⚠ Sem internet: procurando o computador do telão... (código ' + codigo() + ')';
+    else if (!visto) texto = '⚠ Esperando o computador do telão (código ' + codigo() + '). Aperte C para mudar.';
+    else if (e && e.total !== telas.length) texto = '⚠ O computador do telão está com outro arquivo (' + e.total + ' telas, este tem ' + telas.length + '). Use o mesmo ABRIR O TELÃO.html nos dois.';
+    else if (!comecou) texto = '⚠ Clique nesta janela para liberar o som.';
+    else { texto = '✓ Computador do SOM seguindo o telão · tela ' + (atual + 1) + '/' + telas.length + ' · ' + (telas[atual].dataset.nome || '') + (abaixada === telas[atual] ? ' · música baixinha' : ''); ok = true; }
+    texto += '  (C: configurar)';
+  }
+  for (const id of ['c-ligacao', 'aviso-ligacao', 'ligacao']) {
+    const el = document.getElementById(id);
+    el.textContent = texto;
+    el.classList.toggle('ok', ok);
+  }
+  document.getElementById('aviso-ligacao').style.display = texto ? 'block' : 'none';
+}
+setInterval(() => {
+  if (modo === 'tela') enviarEstado();
+  if (modo === 'som') enviarOi();
+  if (modo !== 'tudo') desenharLigacao();
+}, 1000);
 
 /** Full screen, on the monitor chosen before if there is one. */
 async function telaCheia() {
@@ -1147,14 +1344,15 @@ async function telaCheia() {
 function comecar(jaEmTelaCheia) {
   if (comecou && ajuda.style.display === 'none') return false;
   ajuda.style.display = 'none';
-  if (!jaEmTelaCheia) telaCheia();
+  if (!jaEmTelaCheia && modo !== 'som') telaCheia();
   comecou = true;
   trocarMusica();
+  if (modo === 'som' && ultimoEstado) receberEstado(ultimoEstado);
   return true;
 }
 ${EDITOR_JS}
-document.addEventListener('click', (e) => { if (editando) return; if (!comecar()) avancar(); });
-document.addEventListener('contextmenu', (e) => { if (editando) return; e.preventDefault(); mostrar(atual - 1); });
+document.addEventListener('click', (e) => { if (editando) return; if (!comecar() && modo !== 'som') avancar(); });
+document.addEventListener('contextmenu', (e) => { if (editando) return; e.preventDefault(); if (modo !== 'som') mostrar(atual - 1); });
 document.addEventListener('keydown', (e) => {
   const k = e.key;
   if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(k)) return; // only with another key
@@ -1163,11 +1361,14 @@ document.addEventListener('keydown', (e) => {
   if (k === 'E' && e.shiftKey) { e.preventDefault(); alternarEdicao(); return; }
   if (k === 'h' || k === 'H' || k === 'F1') { e.preventDefault(); ajuda.style.display = ajuda.style.display === 'none' ? 'flex' : 'none'; return; }
   if (configAberta()) {
-    if (k === 'Escape' || k === 'c' || k === 'C') { e.preventDefault(); fecharConfig(); }
+    const escrevendo = document.activeElement && document.activeElement.tagName === 'INPUT';
+    if (k === 'Escape' || (!escrevendo && (k === 'c' || k === 'C'))) { e.preventDefault(); fecharConfig(); }
     return;
   }
   if (k === 'c' || k === 'C') { e.preventDefault(); abrirConfig(); return; }
   if (k === 'Escape') return;
+  // The sound computer only follows the screen one: its keys don't move anything.
+  if (modo === 'som') { e.preventDefault(); comecar(); if (k === 'f' || k === 'F') telaCheia(); return; }
   if (comecar() && (k === ' ' || k === 'Enter')) { e.preventDefault(); return; }
   if (/^[0-9]$/.test(k)) { digitado = (digitado + k).slice(-2); return; }
   if (k === 'Enter' && digitado) { e.preventDefault(); mostrar(Number(digitado) - 1); digitado = ''; return; }
@@ -1191,12 +1392,18 @@ document.addEventListener('keydown', (e) => {
       // The song had ended: from the start again, loud, the screen back.
       abaixada = null;
       esmaecer(telas[atual], 1, ENTRA);
+      toques++;
       if (comecou && !editando) { tocar(musica); tocando = musica; }
     } else abaixada = abaixada === telas[atual] ? null : telas[atual];
     trocarVideo();
   }
 });
+// The screen computer tells the sound one at once after each key or click.
+document.addEventListener('keydown', () => enviarEstado());
+document.addEventListener('click', () => enviarEstado());
+document.addEventListener('contextmenu', () => enviarEstado());
 mostrar(0);
+aplicarModo();
 </script>
 </body></html>
 `;
@@ -1258,6 +1465,17 @@ Use o que for mais fácil para vocês — é o mesmo conteúdo em todos:
    formando, e a música dele toca alta.
    (Se abaixarem uma música sem querer, a tecla M sobe ela e a tela de novo.)
    Na última tela ele fica parado: não fecha nem volta sozinho.
+   DOIS COMPUTADORES (se a casa usa um para o telão e outro para o som):
+   copie esta pasta para os dois e abra o mesmo ABRIR O TELÃO.html em cada
+   um. Aperte C em cada um e escolha o papel: "computador do TELÃO" num e
+   "computador do SOM" no outro, com o mesmo código (este pacote já vem
+   com o código ${CODIGO} nos dois). Os dois precisam de internet (Wi-Fi da
+   casa serve). No do som, clique uma vez na janela para liberar o som; o
+   vídeo da turma também precisa estar na pasta dele, porque o som do vídeo
+   sai por ele. Daí é só passar as telas no computador do telão: o do som
+   segue sozinho (músicas, música baixinha, M, vídeo). A janela C de cada um
+   mostra se o outro está ligado. Sem internet, ou num computador só, deixe
+   "um computador só" (o normal): tudo sai do mesmo computador.
 
 ${COM_VIDEOS ? `${'2'}) Pasta "videos"       — cada tela em vídeo MP4 (Full HD), com a mesma
                           animação. Cada vídeo tem cerca de 1 minuto: deixem
